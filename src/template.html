@@ -503,7 +503,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </label>
       <div class="grid2">
         <label class="field"><span><span data-t="thickness">Thickness</span> (mm)</span>
-          <input type="number" id="b-width" min="0.1" max="4" step="0.1">
+          <input type="number" id="b-width" min="0" max="4" step="0.1">
         </label>
         <label class="field"><span><span data-t="inset">Distance from edge</span> (mm)</span>
           <input type="number" id="b-inset" min="0" max="10" step="0.5">
@@ -512,7 +512,6 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <label class="field"><span><span data-t="cornerRadius">Corner radius</span> (mm)</span>
         <input type="number" id="b-radius" min="0" max="12" step="0.5">
       </label>
-      <label class="check"><input type="checkbox" id="b-print"> <span data-t="printBorder">Print the border (off = guide only, like gLabels)</span></label>
     </div>
 
       </div>
@@ -631,7 +630,7 @@ invert:"White on black",autofit:"Shrink to fit box",vertical:"Vertical",vTop:"To
 stroke:"Line thickness",dash:"Line style",solid:"Solid",dashed:"Dashed",dotted:"Dotted",filledBlack:"Filled black",
 positionSize:"Position & size (mm)",width:"Width",height:"Height",rotation:"Rotation",
 centreH:"Centre ↔",centreV:"Centre ↕",duplicate:"Duplicate",forward:"Forward",backward:"Backward",delete:"Delete",
-border:"Sticker border",printBorder:"Print the border (off = guide only, like gLabels)",borderStyle:"Border style",borderNone:"No border",borderSolid:"Solid",
+border:"Sticker border",borderStyle:"Border style",borderNone:"No border",borderSolid:"Solid",
 borderRounded:"Rounded corners",borderDashed:"Dashed",borderDotted:"Dotted",borderDouble:"Double line",borderThick:"Thick frame",
 thickness:"Thickness",inset:"Distance from edge",cornerRadius:"Corner radius",
 output:"Output",copyZpl:"Copy ZPL to clipboard",resolution:"PDF / PNG resolution",bwThreshold:"Black/white threshold",
@@ -680,7 +679,7 @@ invert:"Belo na črnem",autofit:"Skrči, da gre v okvir",vertical:"Navpično",vT
 stroke:"Debelina črte",dash:"Slog črte",solid:"Polna",dashed:"Črtkana",dotted:"Pikčasta",filledBlack:"Zapolnjeno črno",
 positionSize:"Položaj in velikost (mm)",width:"Širina",height:"Višina",rotation:"Zasuk",
 centreH:"Sredina ↔",centreV:"Sredina ↕",duplicate:"Podvoji",forward:"Naprej",backward:"Nazaj",delete:"Izbriši",
-border:"Obroba nalepke",printBorder:"Natisni obrobo (izklopljeno = samo vodilo, kot gLabels)",borderStyle:"Slog obrobe",borderNone:"Brez obrobe",borderSolid:"Polna",
+border:"Obroba nalepke",borderStyle:"Slog obrobe",borderNone:"Brez obrobe",borderSolid:"Polna",
 borderRounded:"Zaobljeni vogali",borderDashed:"Črtkana",borderDotted:"Pikčasta",borderDouble:"Dvojna črta",borderThick:"Debel okvir",
 thickness:"Debelina",inset:"Razdalja od roba",cornerRadius:"Polmer vogalov",
 output:"Izhod",copyZpl:"Kopiraj ZPL v odložišče",resolution:"Ločljivost PDF / PNG",bwThreshold:"Prag črno/belo",
@@ -903,14 +902,17 @@ function roundRectPath(ctx,x,y,w,h,r){
   ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
   ctx.closePath();
 }
-function drawBorder(ctx,px){
+function drawBorder(ctx,px,guide){
   const b=state.border;
   if(!b || b.style==="none") return;
+  if(!guide && !(b.width>0)) return; /* thickness 0 = guide only, never prints */
   const inset=b.inset, w=LABEL_W-2*inset, h=LABEL_H-2*inset;
   const radius=(b.style==="rounded"||b.style==="dashed"||b.style==="dotted")?b.radius:Math.min(b.radius,2);
   ctx.save();
-  ctx.strokeStyle="#000"; ctx.fillStyle="#000";
-  ctx.lineWidth=(b.style==="thick"?Math.max(b.width,1.6):b.width)*px;
+  const guideOnly=guide && !(b.width>0);
+  ctx.strokeStyle=guideOnly?"rgba(15,118,110,.55)":"#000"; ctx.fillStyle="#000";
+  if(guideOnly) ctx.setLineDash([5,4]);
+  ctx.lineWidth=(guideOnly?0.25:(b.style==="thick"?Math.max(b.width,1.6):b.width))*px;
   if(b.style==="dashed") ctx.setLineDash([2.4*px,1.6*px]);
   if(b.style==="dotted"){ ctx.setLineDash([0.1*px,1.5*px]); ctx.lineCap="round"; }
   roundRectPath(ctx,inset*px,inset*px,w*px,h*px,radius*px); ctx.stroke();
@@ -985,7 +987,7 @@ function drawLabel(ctx,px,opts){
   ctx.fillStyle="#fff";
   ctx.fillRect(0,0,LABEL_W*px,LABEL_H*px);
   if(opts.output) ctx.translate(state.offsetX*px,state.offsetY*px);
-  if(!opts.output || (state.border&&state.border.print)) drawBorder(ctx,px);
+  drawBorder(ctx,px,!opts.output);
   for(const el of state.elements){
     if(el.hidden) continue;
     ctx.save();
@@ -1246,7 +1248,6 @@ function syncGlobal(){
   $("b-width").value=state.border.width;
   $("b-inset").value=state.border.inset;
   $("b-radius").value=state.border.radius;
-  $("b-print").checked=!!state.border.print;
   $("o-dpi").value=String(state.dpi||203);
   $("o-threshold").value=state.threshold;
   $("o-bw").checked=!!state.bw;
@@ -1377,10 +1378,9 @@ function insertIntoText(s){
 }
 /* border + output settings */
 $("b-style").addEventListener("change",e=>{ state.border.style=e.target.value; changed(); });
-$("b-width").addEventListener("input",e=>{ state.border.width=clamp(Number(e.target.value)||0.5,0.1,4); changed(); });
+$("b-width").addEventListener("input",e=>{ state.border.width=clamp(Number(e.target.value)||0,0,4); changed(); });
 $("b-inset").addEventListener("input",e=>{ state.border.inset=clamp(Number(e.target.value)||0,0,10); changed(); });
 $("b-radius").addEventListener("input",e=>{ state.border.radius=clamp(Number(e.target.value)||0,0,12); changed(); });
-$("b-print").addEventListener("change",e=>{ state.border.print=e.target.checked; changed(); });
 function setCopies(n,updateField=true){
   state.copies=clamp(Math.round(Number(n)||1),1,999);
   if(updateField) $("copies").value=state.copies;
