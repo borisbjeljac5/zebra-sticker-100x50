@@ -388,6 +388,9 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <button class="btn small" type="button" data-var="{date}">📅 {date}</button>
         <button class="btn small" type="button" data-var="{time}">🕐 {time}</button>
         <button class="btn small" type="button" data-var="{datetime}">📅🕐 {datetime}</button>
+        <button class="btn small" type="button" data-var="{counter}">🔢 {counter}</button>
+        <button class="btn small" type="button" data-var="{date+7}">📅 {date+7}</button>
+        <button class="btn small" type="button" data-var="{input:Ime}">⌨ {input:Ime}</button>
       </div>
     </div>
       </div>
@@ -872,15 +875,38 @@ function buildTemplates(){
 }
 
 /* ---------------- text layout ---------------- */
+let copyIndex=0, inputValues={};
+function counterStart(){
+  try{ return Number(localStorage.getItem("zs_counter"))||1; }catch(e){ return 1; }
+}
 function expandVars(text){
-  const d=new Date();
   const pad=n=>String(n).padStart(2,"0");
-  const date=pad(d.getDate())+". "+pad(d.getMonth()+1)+". "+d.getFullYear();
+  const fmt=d=>pad(d.getDate())+". "+pad(d.getMonth()+1)+". "+d.getFullYear();
+  const d=new Date();
   const time=pad(d.getHours())+":"+pad(d.getMinutes());
   return String(text||"")
-    .replaceAll("{datetime}",date+"  "+time)
-    .replaceAll("{date}",date)
+    .replace(/\{date\+(\d+)\}/g,(m,n)=>{ const x=new Date(d); x.setDate(x.getDate()+Number(n)); return fmt(x); })
+    .replace(/\{input:([^}]+)\}/g,(m,name)=>inputValues[name]!==undefined?inputValues[name]:"{"+name+"}")
+    .replaceAll("{counter}",String(counterStart()+copyIndex))
+    .replaceAll("{datetime}",fmt(d)+"  "+time)
+    .replaceAll("{date}",fmt(d))
     .replaceAll("{time}",time);
+}
+function prepareVariables(){
+  inputValues={};
+  const names=new Set();
+  for(const el of state.elements)
+    if(el.type==="text") for(const m of String(el.text).matchAll(/\{input:([^}]+)\}/g)) names.add(m[1]);
+  for(const name of names){
+    const v=prompt(name+":","");
+    if(v===null) return false;
+    inputValues[name]=v;
+  }
+  return true;
+}
+function advanceCounter(copies){
+  const uses=state.elements.some(el=>el.type==="text"&&String(el.text).includes("{counter}"));
+  if(uses) try{ localStorage.setItem("zs_counter",String(counterStart()+copies)); }catch(e){}
 }
 function fontString(el,sizePt,pxPerMm){
   const px=sizePt*25.4/72*pxPerMm;
@@ -1785,16 +1811,18 @@ function orientCanvas(c){
   return r;
 }
 function doPrint(){
-  let c=orientCanvas(bwCanvas(outputCanvas(203)));
-  const rotated=c.width<c.height;
+  if(!prepareVariables()) return;
+  const n0=clamp(state.copies||1,1,999);
+  const urls=[];
+  for(let i=0;i<n0;i++){ copyIndex=i; urls.push(orientCanvas(bwCanvas(outputCanvas(203))).toDataURL("image/png")); }
+  copyIndex=0; advanceCounter(n0);
+  const rotated=$("o-orient").value.startsWith("rotated");
   let pageStyle=document.getElementById("page-style");
   if(!pageStyle){ pageStyle=document.createElement("style"); pageStyle.id="page-style"; document.head.appendChild(pageStyle); }
   pageStyle.textContent="@page{size:"+(rotated?"50mm 100mm":"100mm 50mm")+";margin:0}";
-  const url=c.toDataURL("image/png");
   const area=$("print-area"); area.innerHTML="";
   area.classList.toggle("rotated",rotated);
-  const n=clamp(state.copies||1,1,999);
-  for(let i=0;i<n;i++){ const img=document.createElement("img"); img.src=url; img.alt=""; area.appendChild(img); }
+  for(const url of urls){ const img=document.createElement("img"); img.src=url; img.alt=""; area.appendChild(img); }
   toast(t("printHint"));
   setTimeout(()=>window.print(),60);
 }
@@ -1823,45 +1851,56 @@ function zlibStored(data){
   return new Uint8Array(out);
 }
 async function buildPDF(){
-  const c=orientCanvas(outputCanvas(state.dpi||203));
-  const gray=grayPixels(c);
-  let imgStream;
-  try{
-    const cs=new CompressionStream("deflate");
-    const buf=await new Response(new Blob([gray]).stream().pipeThrough(cs)).arrayBuffer();
-    imgStream=new Uint8Array(buf);
-  }catch(e){ imgStream=zlibStored(gray); }
-  const pwMm=c.width>c.height?LABEL_W:LABEL_H, phMm=c.width>c.height?LABEL_H:LABEL_W;
-  const Wpt=(pwMm*72/25.4).toFixed(3), Hpt=(phMm*72/25.4).toFixed(3);
+  if(!prepareVariables()) return null;
   const copies=clamp(state.copies||1,1,999);
+  const images=[];
+  for(let i=0;i<copies;i++){
+    copyIndex=i;
+    const c=orientCanvas(outputCanvas(state.dpi||203));
+    const gray=grayPixels(c);
+    let stream;
+    try{
+      const cs=new CompressionStream("deflate");
+      stream=new Uint8Array(await new Response(new Blob([gray]).stream().pipeThrough(cs)).arrayBuffer());
+    }catch(e){ stream=zlibStored(gray); }
+    images.push({w:c.width,h:c.height,stream:stream});
+  }
+  copyIndex=0; advanceCounter(copies);
+  const first=images[0];
+  const pwMm=first.w>first.h?LABEL_W:LABEL_H, phMm=first.w>first.h?LABEL_H:LABEL_W;
+  const Wpt=(pwMm*72/25.4).toFixed(3), Hpt=(phMm*72/25.4).toFixed(3);
   const enc=new TextEncoder();
   const parts=[]; let length=0; const offsets=[];
   const push=data=>{ const b=typeof data==="string"?enc.encode(data):data; parts.push(b); length+=b.length; };
   const obj=(num,body)=>{
     offsets[num]=length;
-    push(num+" 0 obj\n"); 
+    push(num+" 0 obj\n");
     if(typeof body==="function") body(); else push(body);
     push("\nendobj\n");
   };
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  const pageNums=[], contentNums=[];
-  for(let i=0;i<copies;i++){ pageNums.push(5+i*2); contentNums.push(6+i*2); }
-  const infoNum=5+copies*2;
+  const imgNums=images.map((_,i)=>3+i);
+  const resNum=3+copies;
+  const pageNums=images.map((_,i)=>resNum+1+i*2);
+  const contentNums=images.map((_,i)=>resNum+2+i*2);
+  const infoNum=resNum+1+copies*2;
   obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
   obj(2,"<< /Type /Pages /Kids ["+pageNums.map(n=>n+" 0 R").join(" ")+"] /Count "+copies+" >>");
-  obj(3,()=>{
-    push("<< /Type /XObject /Subtype /Image /Width "+c.width+" /Height "+c.height+
-         " /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length "+imgStream.length+" >>\nstream\n");
-    push(imgStream); push("\nendstream");
+  images.forEach((im,i)=>{
+    obj(imgNums[i],()=>{
+      push("<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+
+           " /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length "+im.stream.length+" >>\nstream\n");
+      push(im.stream); push("\nendstream");
+    });
   });
-  obj(4,"<< /XObject << /Im0 3 0 R >> >>");
-  const content="q "+Wpt+" 0 0 "+Hpt+" 0 0 cm /Im0 Do Q";
+  obj(resNum,"<< /XObject << "+imgNums.map((n,i)=>"/Im"+i+" "+n+" 0 R").join(" ")+" >> >>");
   for(let i=0;i<copies;i++){
+    const content="q "+Wpt+" 0 0 "+Hpt+" 0 0 cm /Im"+i+" Do Q";
     obj(pageNums[i],"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+Wpt+" "+Hpt+
-      "] /Resources 4 0 R /Contents "+contentNums[i]+" 0 R >>");
+      "] /Resources "+resNum+" 0 R /Contents "+contentNums[i]+" 0 R >>");
     obj(contentNums[i],"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
   }
-  const title=(state.name||"Sticker 100x50").normalize("NFD").replace(/[̀-ͯ]/g,"")
+  const title=(state.name||"Sticker 100x50").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[^\x20-\x7E]/g," ").replace(/[()\\]/g," ").trim()||"Sticker";
   obj(infoNum,"<< /Title ("+title+" - 100 x 50 mm) /Creator (Zebra Sticker 100x50) /Producer (Zebra Sticker 100x50) >>");
   const xrefPos=length, total=infoNum+1;
@@ -1870,7 +1909,7 @@ async function buildPDF(){
   push(xref+"trailer\n<< /Size "+total+" /Root 1 0 R /Info "+infoNum+" 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF\n");
   return new Blob(parts,{type:"application/pdf"});
 }
-async function downloadPDF(){ download(await buildPDF(),fileName("pdf")); toast(t("pdfDone")); }
+async function downloadPDF(){ const pdf=await buildPDF(); if(pdf){ download(pdf,fileName("pdf")); toast(t("pdfDone")); } }
 $("pdf-btn").addEventListener("click",downloadPDF);
 $("pdf-btn2").addEventListener("click",downloadPDF);
 
