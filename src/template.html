@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zebra Sticker 100×50 — Quick Print</title>
+<meta name="description" content="Portable single-file sticker designer for 100 mm × 50 mm labels on a Zebra ZD220. Type, format, print or export PDF. Works offline from a USB drive.">
+<style>
+/*__FONTS_CSS__*/
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#17202a; --muted:#64707d; --line:#d8dee5;
+  --accent:#0f766e; --accent-dark:#0b5a54; --accent-soft:#e2f2f0; --warn:#b45309;
+  --radius:12px; --shadow:0 1px 3px rgba(20,30,40,.10),0 8px 24px rgba(20,30,40,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Noto Sans",system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* ---------- header ---------- */
+header.top{background:#132a2e;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header.top .brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:44px;height:26px;background:#fff;border-radius:4px;position:relative;flex:none;box-shadow:inset 0 0 0 2px #132a2e}
+.logo::before{content:"";position:absolute;left:5px;right:14px;top:6px;height:4px;background:#132a2e;border-radius:2px}
+.logo::after{content:"";position:absolute;left:5px;right:22px;top:14px;height:3px;background:#7fa8a3;border-radius:2px}
+header.top h1{font-size:17px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+header.top .sub{font-size:12px;color:#b9d2cf;white-space:nowrap}
+.top-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#b7c2cd;background:#f6f8fa}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-dark)}
+.btn.ghost-dark{background:transparent;border-color:#3d5a5e;color:#e6f0ef}
+.btn.ghost-dark:hover{background:#1d3a3f}
+.btn.small{padding:4px 9px;font-size:12.5px;border-radius:7px}
+.btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
+.btn:disabled{opacity:.45;cursor:default}
+.copies{display:flex;align-items:center;gap:6px;color:#e6f0ef;font-weight:600}
+.copies input{width:58px;padding:6px 8px;border-radius:8px;border:1px solid #3d5a5e;background:#0f2225;color:#fff;text-align:center}
+
+/* ---------- layout ---------- */
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 320px;gap:14px;padding:14px;max-width:1720px;margin:0 auto;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 10px}
+.panel h2:not(:first-child){margin-top:20px}
+.hint{font-size:12px;color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.nowrap{flex-wrap:nowrap}
+.grow{flex:1;min-width:0}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
+label.field>span{white-space:nowrap}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;width:100%}
+textarea{resize:vertical;min-height:64px;line-height:1.35}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px;cursor:pointer}
+hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
+
+/* templates + elements */
+.tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tpl{border:1px solid var(--line);background:#fbfcfd;border-radius:9px;padding:8px;text-align:left}
+.tpl:hover{border-color:var(--accent);background:var(--accent-soft)}
+.tpl .thumb{height:34px;background:#fff;border:1px solid #c9d2db;border-radius:3px;margin-bottom:6px;position:relative;overflow:hidden}
+.tpl .name{font-size:12px;font-weight:700;line-height:1.25}
+.thumb i{position:absolute;background:#22303c;border-radius:2px;display:block}
+.thumb i.light{background:#9db0bd}
+.thumb i.inv{background:#22303c;color:#fff}
+.el-list{display:flex;flex-direction:column;gap:6px}
+.el-item{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fbfcfd;text-align:left;width:100%}
+.el-item.sel{border-color:var(--accent);background:var(--accent-soft)}
+.el-item .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13px}
+.el-item .kind{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.icon-btn{border:1px solid var(--line);background:#fff;border-radius:7px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none;padding:0}
+.icon-btn:hover{border-color:var(--accent)}
+.icon-btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark);font-weight:700}
+.add-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ---------- stage ---------- */
+.stage-panel{padding:14px 16px 16px}
+.stage-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.stage-head .dims{font-weight:700}
+.stage-head .dims span{color:var(--muted);font-weight:600}
+.stage-scroll{overflow:auto;background:
+  radial-gradient(circle,#c7d0d9 1px,transparent 1px) 0 0/18px 18px,#e6ebef;
+  border:1px solid var(--line);border-radius:10px;padding:26px 22px 22px 34px}
+.label-wrap{position:relative;margin:0 auto}
+.ruler-x{position:absolute;left:0;right:0;top:-20px;height:16px;font-size:9px;color:var(--muted)}
+.ruler-x i{position:absolute;bottom:0;width:1px;height:6px;background:#93a3b1}
+.ruler-x i.major{height:10px}
+.ruler-x b{position:absolute;bottom:9px;transform:translateX(-50%);font-weight:600}
+.ruler-y{position:absolute;top:0;bottom:0;left:-24px;width:18px;font-size:9px;color:var(--muted)}
+.ruler-y i{position:absolute;right:0;height:1px;width:6px;background:#93a3b1}
+.ruler-y i.major{width:10px}
+.ruler-y b{position:absolute;right:11px;transform:translateY(-50%);font-weight:600}
+canvas#label{display:block;width:100%;height:auto;background:#fff;border-radius:3px;box-shadow:0 3px 14px rgba(20,30,40,.28);touch-action:none;cursor:default}
+.status{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
+.status b{color:var(--ink)}
+.warn-text{color:var(--warn);font-weight:700}
+
+/* ---------- properties ---------- */
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:none;background:#fff;padding:6px 4px;font-weight:700}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.active{background:var(--accent);color:#fff}
+.fmt-row{display:flex;gap:6px}
+.fmt-row .icon-btn{width:36px;height:34px;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.symbols{display:flex;flex-wrap:wrap;gap:5px}
+.symbols button{border:1px solid var(--line);background:#fbfcfd;border-radius:7px;min-width:32px;height:30px;font-size:15px;padding:0 6px}
+.symbols button:hover{border-color:var(--accent)}
+details.help{margin-top:14px}
+details.help summary{cursor:pointer;font-weight:700;padding:6px 0}
+details.help ol,details.help ul{margin:6px 0 10px;padding-left:20px}
+details.help li{margin:4px 0}
+kbd{background:#eef1f4;border:1px solid #ccd4dd;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;font-size:12px}
+footer{max-width:1720px;margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+footer a{color:var(--accent-dark)}
+dialog#about-dialog{border:none;border-radius:16px;padding:0;max-width:min(440px,92vw);width:440px;
+  box-shadow:0 18px 60px rgba(10,25,30,.35);color:var(--ink)}
+dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
+.about-head{background:#132a2e;color:#fff;padding:22px 24px 18px;display:flex;gap:14px;align-items:center}
+.about-head .logo{width:58px;height:34px}
+.about-head h2{font-size:19px;margin:0}
+.about-head .ver{color:#b9d2cf;font-size:13px;margin-top:2px}
+.about-body{padding:20px 24px 8px}
+.about-body p{margin:0 0 14px}
+.about-rows{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0 0 16px}
+.about-rows dt{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.about-rows dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.about-rows a{color:var(--accent-dark)}
+.about-foot{padding:8px 24px 22px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.about-foot .btn{text-decoration:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#132a2e;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+#print-area{display:none}
+
+@media (max-width:1180px){
+  main{grid-template-columns:220px minmax(0,1fr) 290px}
+}
+@media (max-width:960px){
+  main{grid-template-columns:1fr}
+  .stage-panel{order:-1}
+  header.top h1{white-space:normal}
+}
+
+/* ---------- print: one exact 100x50 mm page per copy ---------- */
+@page{size:100mm 50mm;margin:0}
+@media print{
+  body{background:#fff}
+  header.top,main,footer,.toast{display:none!important}
+  #print-area{display:block}
+  #print-area img{display:block;width:100mm;height:50mm;page-break-after:always;break-after:page}
+  #print-area img:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>Zebra Sticker 100×50</h1>
+      <div class="sub" data-t="subtitle">Quick text stickers for the Zebra ZD220 · works offline</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost-dark" id="about-btn" type="button">ℹ <span data-t="about">About</span></button>
+    <button class="btn ghost-dark" id="lang-btn" type="button">SL</button>
+    <button class="btn ghost-dark" id="undo-btn" type="button" title="Ctrl+Z">↩ <span data-t="undo">Undo</span></button>
+    <button class="btn ghost-dark" id="redo-btn" type="button" title="Ctrl+Y">↪ <span data-t="redo">Redo</span></button>
+    <label class="copies"><span data-t="copies">Copies</span>
+      <input id="copies" type="number" min="1" max="999" step="1" value="1">
+    </label>
+    <button class="btn" id="pdf-btn" type="button">⬇ PDF</button>
+    <button class="btn primary" id="print-btn" type="button">🖨 <span data-t="print">Print</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- left: templates, elements, saved -->
+  <section class="panel" aria-label="Templates and elements">
+    <h2 data-t="templates">Templates</h2>
+    <div class="tpl-grid" id="templates"></div>
+
+    <h2 data-t="elements">Elements</h2>
+    <div class="el-list" id="el-list"></div>
+    <div class="add-grid" style="margin-top:8px">
+      <button class="btn small" id="add-text" type="button">＋ <span data-t="addText">Text</span></button>
+      <button class="btn small" id="add-line" type="button">＋ <span data-t="addLine">Line</span></button>
+      <button class="btn small" id="add-rect" type="button">＋ <span data-t="addRect">Rectangle</span></button>
+      <button class="btn small" id="add-ellipse" type="button">＋ <span data-t="addEllipse">Ellipse</span></button>
+    </div>
+    <p class="hint" data-t="dragHint">Drag elements on the sticker to move them. Drag the corner square to resize. Arrow keys nudge the selected element.</p>
+
+    <h2 data-t="savedDesigns">Saved designs</h2>
+    <div class="stack">
+      <label class="field"><span data-t="designName">Design name</span>
+        <input type="text" id="design-name" value="Untitled sticker">
+      </label>
+      <div class="row">
+        <button class="btn small grow" id="save-preset" type="button">💾 <span data-t="save">Save</span></button>
+        <button class="btn small grow" id="export-json" type="button">⬇ <span data-t="exportFile">Export file</span></button>
+        <button class="btn small grow" id="import-json" type="button">⬆ <span data-t="importFile">Import</span></button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <label class="field"><span data-t="openSaved">Open saved design</span>
+        <select id="preset-select"><option value="">—</option></select>
+      </label>
+      <button class="btn small" id="delete-preset" type="button">🗑 <span data-t="deleteSaved">Delete saved design</span></button>
+      <p class="hint" data-t="autosaveHint">Your current design is kept automatically on this computer, even after closing the file.</p>
+    </div>
+  </section>
+
+  <!-- centre: preview -->
+  <section class="panel stage-panel" aria-label="Sticker preview">
+    <div class="stage-head">
+      <div class="dims">100 × 50 mm <span>· Zebra ZD220 · 203 dpi</span></div>
+      <div class="row" style="margin-left:auto">
+        <label class="check"><input type="checkbox" id="show-grid" checked> <span data-t="grid">Grid</span></label>
+        <label class="check"><input type="checkbox" id="show-safe" checked> <span data-t="safeMargin">Safe margin</span></label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px"><span data-t="zoom">Zoom</span>
+          <input type="range" id="zoom" min="40" max="160" step="5" value="100" style="width:110px">
+        </label>
+      </div>
+    </div>
+    <div class="stage-scroll">
+      <div class="label-wrap" id="label-wrap">
+        <div class="ruler-x" id="ruler-x"></div>
+        <div class="ruler-y" id="ruler-y"></div>
+        <canvas id="label" width="1600" height="800"></canvas>
+      </div>
+    </div>
+    <div class="status">
+      <span><b data-t="selected">Selected:</b> <span id="status-sel">—</span></span>
+      <span id="status-pos"></span>
+      <span id="status-warn" class="warn-text"></span>
+      <span style="margin-left:auto"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-t="toPrint">to print</span></span>
+    </div>
+
+    <details class="help" id="help">
+      <summary data-t="helpTitle">Printing on the ZD220 — one-time setup &amp; tips</summary>
+      <ol>
+        <li data-t="help1">In Windows, open the Zebra ZD220 printer preferences and set the label / paper size to 100 × 50 mm. If it is not listed, create a custom size of exactly 100 × 50 mm.</li>
+        <li data-t="help2">Press Print here, choose the Zebra ZD220, set scale to 100 % (Actual size), margins to None, and turn headers and footers off.</li>
+        <li data-t="help3">Print one test sticker. If the print is shifted, correct it once with the calibration offset X / Y on the right — it is remembered on this computer.</li>
+        <li data-t="help4">The PDF button makes a PDF whose page is exactly 100 × 50 mm, ready to print later or send to another computer.</li>
+        <li data-t="help5">ZPL export writes the sticker in the printer's own language at its native 800 × 400 dots. Send the .zpl file with Zebra Setup Utilities (Open Communication → send file) if the browser print route ever misbehaves.</li>
+        <li data-t="help6">Portable use: copy this single HTML file to a USB drive or the work PC and double-click it. No installation, no internet, no administrator rights needed. It opens in Firefox, Edge or Chrome.</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- right: properties -->
+  <section class="panel" aria-label="Properties">
+    <h2 data-t="textAndFormat">Text &amp; formatting</h2>
+    <div id="text-props" class="stack">
+      <label class="field"><span data-t="text">Text</span>
+        <textarea id="p-text" rows="3" spellcheck="false"></textarea>
+      </label>
+      <div class="symbols" id="symbols" aria-label="Insert symbol"></div>
+      <div class="row">
+        <button class="btn small" type="button" data-var="{date}">📅 {date}</button>
+        <button class="btn small" type="button" data-var="{time}">🕐 {time}</button>
+        <button class="btn small" type="button" data-var="{datetime}">📅🕐 {datetime}</button>
+      </div>
+      <label class="field"><span data-t="font">Font</span>
+        <select id="p-font"></select>
+      </label>
+      <p class="hint" style="margin:-2px 0 0" data-t="fontHint">Fonts marked ● are built into this file and work everywhere offline. The others are used if they are installed on the PC.</p>
+      <div class="row nowrap">
+        <label class="field grow"><span><span data-t="size">Size</span> (pt)</span>
+          <input type="range" id="p-size-range" min="6" max="96" step="0.5">
+        </label>
+        <label class="field" style="width:76px"><span>&nbsp;</span>
+          <input type="number" id="p-size" min="6" max="200" step="0.5">
+        </label>
+        <label class="field" style="width:92px"><span>&nbsp;</span>
+          <button class="btn" id="fit-btn" type="button" data-t="fit">Fit box</button>
+        </label>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <div class="fmt-row">
+          <button class="icon-btn" id="p-bold" type="button" title="Bold (Ctrl+B)"><b>B</b></button>
+          <button class="icon-btn" id="p-italic" type="button" title="Italic (Ctrl+I)"><i>I</i></button>
+          <button class="icon-btn" id="p-underline" type="button" title="Underline (Ctrl+U)"><u>U</u></button>
+          <button class="icon-btn" id="p-strike" type="button" title="Strikethrough"><s>S</s></button>
+        </div>
+        <div class="seg" id="p-align" style="width:150px">
+          <button type="button" data-align="left" title="Left">⇤</button>
+          <button type="button" data-align="center" title="Centre">↔</button>
+          <button type="button" data-align="right" title="Right">⇥</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <label class="field"><span data-t="lineHeight">Line height</span>
+          <input type="number" id="p-lineheight" min="0.8" max="2.5" step="0.05">
+        </label>
+        <label class="field"><span><span data-t="letterSpacing">Letter spacing</span> (mm)</span>
+          <input type="number" id="p-letterspacing" min="-1" max="5" step="0.1">
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="check"><input type="checkbox" id="p-uppercase"> <span data-t="uppercase">UPPERCASE</span></label>
+        <label class="check"><input type="checkbox" id="p-invert"> <span data-t="invert">White on black</span></label>
+        <label class="check"><input type="checkbox" id="p-autofit"> <span data-t="autofit">Shrink to fit box</span></label>
+        <label class="field"><span data-t="vertical">Vertical</span>
+          <select id="p-valign">
+            <option value="top" data-t="vTop">Top</option>
+            <option value="middle" data-t="vMiddle">Middle</option>
+            <option value="bottom" data-t="vBottom">Bottom</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div id="shape-props" class="stack" hidden>
+      <div class="grid2">
+        <label class="field"><span><span data-t="stroke">Line thickness</span> (mm)</span>
+          <input type="number" id="p-stroke" min="0.1" max="5" step="0.1">
+        </label>
+        <label class="field"><span data-t="dash">Line style</span>
+          <select id="p-dash">
+            <option value="solid" data-t="solid">Solid</option>
+            <option value="dashed" data-t="dashed">Dashed</option>
+            <option value="dotted" data-t="dotted">Dotted</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="p-fill"> <span data-t="filledBlack">Filled black</span></label>
+    </div>
+
+    <h2 data-t="positionSize">Position &amp; size (mm)</h2>
+    <div class="grid4">
+      <label class="field"><span>X</span><input type="number" id="p-x" step="0.5"></label>
+      <label class="field"><span>Y</span><input type="number" id="p-y" step="0.5"></label>
+      <label class="field"><span data-t="width">Width</span><input type="number" id="p-w" step="0.5" min="2"></label>
+      <label class="field"><span data-t="height">Height</span><input type="number" id="p-h" step="0.5" min="2"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="field grow"><span data-t="rotation">Rotation</span>
+        <select id="p-rotation">
+          <option value="0">0°</option><option value="90">90°</option>
+          <option value="180">180°</option><option value="270">270°</option>
+        </select>
+      </label>
+      <button class="btn small" id="centre-h" type="button" data-t="centreH">Centre ↔</button>
+      <button class="btn small" id="centre-v" type="button" data-t="centreV">Centre ↕</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn small grow" id="dup-el" type="button">⧉ <span data-t="duplicate">Duplicate</span></button>
+      <button class="btn small grow" id="up-el" type="button">↑ <span data-t="forward">Forward</span></button>
+      <button class="btn small grow" id="down-el" type="button">↓ <span data-t="backward">Backward</span></button>
+      <button class="btn small grow" id="del-el" type="button">🗑 <span data-t="delete">Delete</span></button>
+    </div>
+
+    <hr class="sep">
+    <h2 data-t="border">Sticker border</h2>
+    <div class="stack">
+      <label class="field"><span data-t="borderStyle">Border style</span>
+        <select id="b-style">
+          <option value="none" data-t="borderNone">No border</option>
+          <option value="solid" data-t="borderSolid">Solid</option>
+          <option value="rounded" data-t="borderRounded">Rounded corners</option>
+          <option value="dashed" data-t="borderDashed">Dashed</option>
+          <option value="dotted" data-t="borderDotted">Dotted</option>
+          <option value="double" data-t="borderDouble">Double line</option>
+          <option value="thick" data-t="borderThick">Thick frame</option>
+        </select>
+      </label>
+      <div class="grid2">
+        <label class="field"><span><span data-t="thickness">Thickness</span> (mm)</span>
+          <input type="number" id="b-width" min="0.1" max="4" step="0.1">
+        </label>
+        <label class="field"><span><span data-t="inset">Distance from edge</span> (mm)</span>
+          <input type="number" id="b-inset" min="0" max="10" step="0.5">
+        </label>
+      </div>
+      <label class="field"><span><span data-t="cornerRadius">Corner radius</span> (mm)</span>
+        <input type="number" id="b-radius" min="0" max="12" step="0.5">
+      </label>
+    </div>
+
+    <hr class="sep">
+    <h2 data-t="output">Output</h2>
+    <div class="stack">
+      <div class="grid2">
+        <button class="btn" id="print-btn2" type="button">🖨 <span data-t="print">Print</span></button>
+        <button class="btn" id="pdf-btn2" type="button">⬇ PDF 100×50</button>
+        <button class="btn" id="png-btn" type="button">⬇ PNG 800×400</button>
+        <button class="btn" id="zpl-btn" type="button">⬇ ZPL</button>
+      </div>
+      <button class="btn" id="copy-zpl" type="button">⧉ <span data-t="copyZpl">Copy ZPL to clipboard</span></button>
+      <div class="grid2">
+        <label class="field"><span data-t="resolution">PDF / PNG resolution</span>
+          <select id="o-dpi">
+            <option value="203">203 dpi (ZD220 native)</option>
+            <option value="300">300 dpi</option>
+          </select>
+        </label>
+        <label class="field"><span data-t="bwThreshold">Black/white threshold</span>
+          <input type="number" id="o-threshold" min="40" max="250" step="5">
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="o-bw"> <span data-t="pureBW">Pure black &amp; white output (recommended for thermal)</span></label>
+      <div class="grid2">
+        <label class="field"><span><span data-t="calX">Calibration offset X</span> (mm)</span>
+          <input type="number" id="o-offsetx" min="-6" max="6" step="0.5">
+        </label>
+        <label class="field"><span><span data-t="calY">Calibration offset Y</span> (mm)</span>
+          <input type="number" id="o-offsety" min="-6" max="6" step="0.5">
+        </label>
+      </div>
+      <p class="hint" data-t="calHint">Calibration shifts only the printed / exported sticker, not the preview, so you can line it up with your label stock once.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span><b>Zebra Sticker 100×50</b> · <span data-t="version">version</span> <span id="app-version">0.1</span></span>
+  <span><span data-t="developer">Developer</span>: Boris Bjeljac · <a href="mailto:borisbjeljac5@gmail.com">borisbjeljac5@gmail.com</a></span>
+  <span data-t="fontsNote">Built-in fonts: Noto Sans, Noto Sans Condensed, Liberation Sans (open fonts, SIL OFL).</span>
+  <span data-t="offlineNote">Single file · no installation · no internet needed.</span>
+</footer>
+
+<dialog id="about-dialog" aria-labelledby="about-title">
+  <div class="about-head">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h2 id="about-title">Zebra Sticker 100×50</h2>
+      <div class="ver"><span data-t="version">version</span> <span id="about-version">0.1</span></div>
+    </div>
+  </div>
+  <div class="about-body">
+    <p data-t="aboutDesc">Portable sticker designer for 100 × 50 mm labels on a Zebra ZD220. Type custom text, format it, print it directly or export an exact-size PDF. Works offline from a USB drive, with no installation.</p>
+    <dl class="about-rows">
+      <dt data-t="developer">Developer</dt><dd>Boris Bjeljac</dd>
+      <dt data-t="contact">Contact</dt>
+      <dd><a href="mailto:borisbjeljac5@gmail.com?subject=Zebra%20Sticker%20100x50">borisbjeljac5@gmail.com</a></dd>
+      <dt data-t="version">Version</dt><dd id="about-version-row">0.1</dd>
+    </dl>
+    <p class="hint" data-t="aboutInquiries">For inquiries or questions about this software, contact the developer by email.</p>
+    <p class="hint" data-t="fontsNote">Built-in fonts: Noto Sans, Noto Sans Condensed, Liberation Sans (open fonts, SIL OFL).</p>
+  </div>
+  <div class="about-foot">
+    <a class="btn" href="mailto:borisbjeljac5@gmail.com?subject=Zebra%20Sticker%20100x50">✉ <span data-t="emailDeveloper">Email the developer</span></a>
+    <button class="btn primary" id="about-close" type="button" data-t="close">Close</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<div id="print-area" aria-hidden="true"></div>
+<noscript><p style="padding:20px">This sticker designer needs JavaScript enabled in the browser.</p></noscript>
+
+<script>
+"use strict";
+/* ============================================================
+   Zebra Sticker 100x50 — portable single-file label designer
+   Label: 100 x 50 mm. ZD220 native: 203 dpi = 8 dots/mm = 800x400.
+   One drawing routine feeds preview, print, PDF, PNG and ZPL,
+   so what you see is exactly what prints.
+   ============================================================ */
+const APP_VERSION = "0.1";
+const LABEL_W = 100, LABEL_H = 50;
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const round1 = v=>Math.round(v*10)/10;
+let uid = 1;
+const nextId = ()=>"e"+(uid++)+"_"+Date.now().toString(36);
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+en:{subtitle:"Quick text stickers for the Zebra ZD220 · works offline",undo:"Undo",redo:"Redo",copies:"Copies",print:"Print",
+templates:"Templates",elements:"Elements",addText:"Text",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
+dragHint:"Drag elements on the sticker to move them. Drag the corner square to resize. Arrow keys nudge the selected element.",
+savedDesigns:"Saved designs",designName:"Design name",save:"Save",exportFile:"Export file",importFile:"Import",
+openSaved:"Open saved design",deleteSaved:"Delete saved design",
+autosaveHint:"Your current design is kept automatically on this computer, even after closing the file.",
+grid:"Grid",safeMargin:"Safe margin",zoom:"Zoom",selected:"Selected:",toPrint:"to print",
+helpTitle:"Printing on the ZD220 — one-time setup & tips",
+help1:"In Windows, open the Zebra ZD220 printer preferences and set the label / paper size to 100 × 50 mm. If it is not listed, create a custom size of exactly 100 × 50 mm.",
+help2:"Press Print here, choose the Zebra ZD220, set scale to 100 % (Actual size), margins to None, and turn headers and footers off.",
+help3:"Print one test sticker. If the print is shifted, correct it once with the calibration offset X / Y on the right — it is remembered on this computer.",
+help4:"The PDF button makes a PDF whose page is exactly 100 × 50 mm, ready to print later or send to another computer.",
+help5:"ZPL export writes the sticker in the printer's own language at its native 800 × 400 dots. Send the .zpl file with Zebra Setup Utilities (Open Communication → send file) if the browser print route ever misbehaves.",
+help6:"Portable use: copy this single HTML file to a USB drive or the work PC and double-click it. No installation, no internet, no administrator rights needed. It opens in Firefox, Edge or Chrome.",
+textAndFormat:"Text & formatting",text:"Text",font:"Font",
+fontHint:"Fonts marked ● are built into this file and work everywhere offline. The others are used if they are installed on the PC.",
+size:"Size",fit:"Fit box",lineHeight:"Line height",letterSpacing:"Letter spacing",uppercase:"UPPERCASE",
+invert:"White on black",autofit:"Shrink to fit box",vertical:"Vertical",vTop:"Top",vMiddle:"Middle",vBottom:"Bottom",
+stroke:"Line thickness",dash:"Line style",solid:"Solid",dashed:"Dashed",dotted:"Dotted",filledBlack:"Filled black",
+positionSize:"Position & size (mm)",width:"Width",height:"Height",rotation:"Rotation",
+centreH:"Centre ↔",centreV:"Centre ↕",duplicate:"Duplicate",forward:"Forward",backward:"Backward",delete:"Delete",
+border:"Sticker border",borderStyle:"Border style",borderNone:"No border",borderSolid:"Solid",
+borderRounded:"Rounded corners",borderDashed:"Dashed",borderDotted:"Dotted",borderDouble:"Double line",borderThick:"Thick frame",
+thickness:"Thickness",inset:"Distance from edge",cornerRadius:"Corner radius",
+output:"Output",copyZpl:"Copy ZPL to clipboard",resolution:"PDF / PNG resolution",bwThreshold:"Black/white threshold",
+pureBW:"Pure black & white output (recommended for thermal)",calX:"Calibration offset X",calY:"Calibration offset Y",
+calHint:"Calibration shifts only the printed / exported sticker, not the preview, so you can line it up with your label stock once.",
+version:"version",developer:"Developer",
+fontsNote:"Built-in fonts: Noto Sans, Noto Sans Condensed, Liberation Sans (open fonts, SIL OFL).",
+offlineNote:"Single file · no installation · no internet needed.",
+tplQuick:"Quick big text",tplTitle:"Title + lines",tplWarn:"Warning header",tplName:"Name / room",
+tplDate:"Date + note",tplCheck:"Checklist",tplTwo:"Two columns",tplBlank:"Blank",
+kindText:"Text",kindLine:"Line",kindRect:"Rectangle",kindEllipse:"Ellipse",
+overflow:"Text does not fit its box — it will be clipped. Make the box bigger or the text smaller.",
+saved:"Design saved on this computer.",deleted:"Saved design deleted.",loaded:"Design opened.",
+pdfDone:"PDF downloaded — page size exactly 100 × 50 mm.",pngDone:"PNG downloaded.",
+zplDone:"ZPL file downloaded.",zplCopied:"ZPL copied to clipboard.",
+imported:"Design imported.",importFail:"That file could not be read as a sticker design.",
+printHint:"Choose the Zebra ZD220, 100 × 50 mm, scale 100 %, margins None.",
+untitled:"Untitled sticker",about:"About",contact:"Contact",close:"Close",
+emailDeveloper:"Email the developer",
+aboutDesc:"Portable sticker designer for 100 × 50 mm labels on a Zebra ZD220. Type custom text, format it, print it directly or export an exact-size PDF. Works offline from a USB drive, with no installation.",
+aboutInquiries:"For inquiries or questions about this software, contact the developer by email."},
+sl:{subtitle:"Hitre nalepke z besedilom za Zebra ZD220 · deluje brez interneta",undo:"Razveljavi",redo:"Uveljavi",copies:"Kopije",print:"Natisni",
+templates:"Predloge",elements:"Elementi",addText:"Besedilo",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
+dragHint:"Elemente na nalepki premikate z vlečenjem. Velikost spreminjate z vlečenjem vogalnega kvadrata. S puščicami premikate izbrani element.",
+savedDesigns:"Shranjeni načrti",designName:"Ime načrta",save:"Shrani",exportFile:"Izvozi datoteko",importFile:"Uvozi",
+openSaved:"Odpri shranjen načrt",deleteSaved:"Izbriši shranjen načrt",
+autosaveHint:"Trenutni načrt se samodejno ohrani na tem računalniku, tudi po zaprtju datoteke.",
+grid:"Mreža",safeMargin:"Varni rob",zoom:"Povečava",selected:"Izbrano:",toPrint:"za tisk",
+helpTitle:"Tiskanje na ZD220 — enkratna nastavitev in nasveti",
+help1:"V sistemu Windows odprite nastavitve tiskalnika Zebra ZD220 in nastavite velikost nalepke / papirja na 100 × 50 mm. Če je ni na seznamu, ustvarite velikost po meri, natanko 100 × 50 mm.",
+help2:"Tu pritisnite Natisni, izberite Zebra ZD220, merilo nastavite na 100 % (dejanska velikost), robove na Brez ter izklopite glave in noge strani.",
+help3:"Natisnite eno poskusno nalepko. Če je tisk zamaknjen, ga enkrat popravite s kalibracijskim zamikom X / Y na desni — ostane shranjen na tem računalniku.",
+help4:"Gumb PDF naredi PDF, katerega stran je natanko 100 × 50 mm, pripravljen za kasnejši tisk ali pošiljanje na drug računalnik.",
+help5:"Izvoz ZPL zapiše nalepko v jeziku tiskalnika v njegovi izvorni ločljivosti 800 × 400 pik. Datoteko .zpl pošljete z orodjem Zebra Setup Utilities (Open Communication → send file), če tisk iz brskalnika kdaj nagaja.",
+help6:"Prenosna uporaba: to eno datoteko HTML kopirajte na USB-ključ ali službeni računalnik in jo dvokliknite. Brez namestitve, brez interneta, brez skrbniških pravic. Odpre se v Firefoxu, Edgeu ali Chromu.",
+textAndFormat:"Besedilo in oblikovanje",text:"Besedilo",font:"Pisava",
+fontHint:"Pisave, označene z ●, so vgrajene v to datoteko in delujejo povsod brez interneta. Ostale se uporabijo, če so nameščene na računalniku.",
+size:"Velikost",fit:"Prilagodi",lineHeight:"Višina vrstice",letterSpacing:"Razmik črk",uppercase:"VELIKE ČRKE",
+invert:"Belo na črnem",autofit:"Skrči, da gre v okvir",vertical:"Navpično",vTop:"Zgoraj",vMiddle:"Sredina",vBottom:"Spodaj",
+stroke:"Debelina črte",dash:"Slog črte",solid:"Polna",dashed:"Črtkana",dotted:"Pikčasta",filledBlack:"Zapolnjeno črno",
+positionSize:"Položaj in velikost (mm)",width:"Širina",height:"Višina",rotation:"Zasuk",
+centreH:"Sredina ↔",centreV:"Sredina ↕",duplicate:"Podvoji",forward:"Naprej",backward:"Nazaj",delete:"Izbriši",
+border:"Obroba nalepke",borderStyle:"Slog obrobe",borderNone:"Brez obrobe",borderSolid:"Polna",
+borderRounded:"Zaobljeni vogali",borderDashed:"Črtkana",borderDotted:"Pikčasta",borderDouble:"Dvojna črta",borderThick:"Debel okvir",
+thickness:"Debelina",inset:"Razdalja od roba",cornerRadius:"Polmer vogalov",
+output:"Izhod",copyZpl:"Kopiraj ZPL v odložišče",resolution:"Ločljivost PDF / PNG",bwThreshold:"Prag črno/belo",
+pureBW:"Čisti črno-beli izhod (priporočeno za termični tisk)",calX:"Kalibracijski zamik X",calY:"Kalibracijski zamik Y",
+calHint:"Kalibracija zamakne samo natisnjeno / izvoženo nalepko, ne predogleda, tako da jo enkrat poravnate z vašimi nalepkami.",
+version:"različica",developer:"Razvijalec",
+fontsNote:"Vgrajene pisave: Noto Sans, Noto Sans Condensed, Liberation Sans (odprte pisave, SIL OFL).",
+offlineNote:"Ena datoteka · brez namestitve · brez interneta.",
+tplQuick:"Hitro veliko besedilo",tplTitle:"Naslov + vrstice",tplWarn:"Opozorilna glava",tplName:"Ime / soba",
+tplDate:"Datum + opomba",tplCheck:"Kontrolni seznam",tplTwo:"Dva stolpca",tplBlank:"Prazno",
+kindText:"Besedilo",kindLine:"Črta",kindRect:"Pravokotnik",kindEllipse:"Elipsa",
+overflow:"Besedilo ne gre v svoj okvir — odrezano bo. Povečajte okvir ali zmanjšajte besedilo.",
+saved:"Načrt je shranjen na tem računalniku.",deleted:"Shranjeni načrt je izbrisan.",loaded:"Načrt je odprt.",
+pdfDone:"PDF je prenesen — stran je natanko 100 × 50 mm.",pngDone:"PNG je prenesen.",
+zplDone:"Datoteka ZPL je prenesena.",zplCopied:"ZPL je kopiran v odložišče.",
+imported:"Načrt je uvožen.",importFail:"Te datoteke ni bilo mogoče prebrati kot načrt nalepke.",
+printHint:"Izberite Zebra ZD220, 100 × 50 mm, merilo 100 %, robovi Brez.",
+untitled:"Nalepka brez imena",about:"O aplikaciji",contact:"Stik",close:"Zapri",
+emailDeveloper:"Pošlji e-pošto razvijalcu",
+aboutDesc:"Prenosni oblikovalnik nalepk 100 × 50 mm za tiskalnik Zebra ZD220. Vpišite svoje besedilo, ga oblikujte, natisnite neposredno ali izvozite PDF v natanko pravi velikosti. Deluje brez interneta z USB-ključa, brez namestitve.",
+aboutInquiries:"Za vprašanja o tej programski opremi se obrnite na razvijalca po e-pošti."}
+};
+let lang = "en"; try{ lang = localStorage.getItem("zs_lang") || "en"; }catch(e){}
+const t = k => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(el=>{ el.textContent = t(el.dataset.t); });
+  $("lang-btn").textContent = lang==="en" ? "SL" : "EN";
+  buildTemplates(); renderElList(); syncProps(); drawPreview();
+}
+
+/* ---------------- fonts ---------------- */
+const FONTS = [
+  {group:"● Built-in (offline)", items:["Noto Sans","Noto Sans Condensed","Liberation Sans"]},
+  {group:"Open fonts — if installed on the PC", items:["Inter","Roboto","Open Sans","Source Sans 3","Ubuntu","Fira Sans","Lato","Montserrat","Work Sans","IBM Plex Sans","Atkinson Hyperlegible","DejaVu Sans"]}
+];
+function buildFontPicker(){
+  const sel = $("p-font"); sel.innerHTML="";
+  for(const g of FONTS){
+    const og=document.createElement("optgroup"); og.label=g.group;
+    for(const f of g.items){
+      const o=document.createElement("option"); o.value=f;
+      o.textContent=(g.group.startsWith("●")?"● ":"")+f+" — čšž ČŠŽ 123";
+      o.style.fontFamily='"'+f+'",sans-serif';
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
+}
+
+/* ---------------- state ---------------- */
+function textEl(o){ return Object.assign({id:nextId(),type:"text",x:5,y:5,w:90,h:16,text:"Text",
+  font:"Noto Sans",size:24,bold:false,italic:false,underline:false,strike:false,align:"center",
+  valign:"middle",lineHeight:1.12,letterSpacing:0,uppercase:false,invert:false,autofit:true,
+  rotation:0,hidden:false},o||{}); }
+function shapeEl(type,o){ return Object.assign({id:nextId(),type:type,x:10,y:22,w:80,h:type==="line"?2:16,
+  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false},o||{}); }
+function defaultState(){
+  return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,
+    border:{style:"rounded",width:0.5,inset:2,radius:2.5},
+    elements:[
+      textEl({x:5,y:7,w:90,h:18,text:"Type your text here",size:32,bold:true}),
+      textEl({x:5,y:28,w:90,h:14,text:"Second line — or delete me",size:16})
+    ]};
+}
+let state = defaultState();
+let selectedId = state.elements[0].id;
+const sel = ()=>state.elements.find(e=>e.id===selectedId) || null;
+
+/* templates: [key, thumb bars, builder] */
+const TEMPLATES = [
+ ["tplQuick",[[12,10,64,12],[30,27,28,5]],()=>({border:{style:"rounded",width:0.5,inset:2,radius:2.5},
+   elements:[textEl({x:5,y:8,w:90,h:34,text:"Type your text here",size:36,bold:true})]})],
+ ["tplTitle",[[14,5,60,8],[10,17,68,4],[10,24,52,4]],()=>({border:{style:"solid",width:0.5,inset:2,radius:0},
+   elements:[textEl({x:5,y:4,w:90,h:14,text:"Naslov",size:28,bold:true,align:"left"}),
+             textEl({x:5,y:20,w:90,h:24,text:"Prva vrstica\nDruga vrstica",size:16,align:"left",valign:"top"})]})],
+ ["tplWarn",[[0,0,88,11],[10,17,68,5],[10,25,48,5]],()=>({border:{style:"solid",width:0.7,inset:1.5,radius:0},
+   elements:[textEl({x:1.9,y:1.9,w:96.2,h:11.5,text:"⚠ OPOZORILO",size:24,bold:true,invert:true,uppercase:true}),
+             textEl({x:5,y:17,w:90,h:27,text:"Besedilo opozorila\nše ena vrstica",size:17,valign:"top"})]})],
+ ["tplName",[[16,7,56,11],[28,23,32,6]],()=>({border:{style:"double",width:0.4,inset:2,radius:0},
+   elements:[textEl({x:5,y:8,w:90,h:18,text:"IME PRIIMEK",size:30,bold:true,uppercase:true}),
+             textEl({x:5,y:29,w:90,h:12,text:"Soba 12 · Postelja 3",size:16})]})],
+ ["tplDate",[[8,6,44,7],[8,17,72,5],[8,25,58,5]],()=>({border:{style:"dashed",width:0.4,inset:2,radius:2},
+   elements:[textEl({x:5,y:4,w:90,h:12,text:"{datetime}",size:18,bold:true,align:"left"}),
+             textEl({x:5,y:18,w:90,h:26,text:"Opomba …",size:18,align:"left",valign:"top"})]})],
+ ["tplCheck",[[8,5,52,5],[8,14,62,5],[8,23,44,5]],()=>({border:{style:"solid",width:0.4,inset:2,radius:0},
+   elements:[textEl({x:6,y:4,w:88,h:42,text:"☐ Prva naloga\n☐ Druga naloga\n☐ Tretja naloga",size:17,align:"left",valign:"top",lineHeight:1.35})]})],
+ ["tplTwo",[[6,8,34,6],[6,18,34,5],[48,8,34,6],[48,18,34,5],[43,3,2,28]],()=>({border:{style:"solid",width:0.5,inset:2,radius:0},
+   elements:[textEl({x:4,y:5,w:44,h:40,text:"Levo\nbesedilo",size:17,valign:"top"}),
+             shapeEl("line",{x:33,y:24,w:34,h:2,rotation:90,stroke:0.4}),
+             textEl({x:52,y:5,w:44,h:40,text:"Desno\nbesedilo",size:17,valign:"top"})]})],
+ ["tplBlank",[],()=>({border:{style:"none",width:0.5,inset:2,radius:0},elements:[]})]
+];
+function buildTemplates(){
+  const box=$("templates"); box.innerHTML="";
+  for(const [key,bars,build] of TEMPLATES){
+    const b=document.createElement("button"); b.type="button"; b.className="tpl";
+    const thumb=document.createElement("div"); thumb.className="thumb";
+    for(const [x,y,w,h] of bars){ const i=document.createElement("i");
+      i.style.left=x+"%"; i.style.top=(y/34*100)+"%"; i.style.width=w+"%"; i.style.height=Math.max(2,h/34*100)+"%";
+      if(h<=5) i.className="light"; thumb.appendChild(i); }
+    const n=document.createElement("div"); n.className="name"; n.textContent=t(key);
+    b.append(thumb,n);
+    b.addEventListener("click",()=>{
+      const keep={name:state.name,copies:state.copies,dpi:state.dpi,threshold:state.threshold,
+                  bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
+      const made=build();
+      state=Object.assign({v:1},keep,made);
+      selectedId=state.elements.length?state.elements[0].id:null;
+      commit(); syncAll();
+      const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
+    });
+    box.appendChild(b);
+  }
+}
+
+/* ---------------- text layout ---------------- */
+function expandVars(text){
+  const d=new Date();
+  const pad=n=>String(n).padStart(2,"0");
+  const date=pad(d.getDate())+". "+pad(d.getMonth()+1)+". "+d.getFullYear();
+  const time=pad(d.getHours())+":"+pad(d.getMinutes());
+  return String(text||"")
+    .replaceAll("{datetime}",date+"  "+time)
+    .replaceAll("{date}",date)
+    .replaceAll("{time}",time);
+}
+function fontString(el,sizePt,pxPerMm){
+  const px=sizePt*25.4/72*pxPerMm;
+  return (el.italic?"italic ":"")+(el.bold?"700 ":"400 ")+px+"px \""+el.font+"\",\"Noto Sans\",sans-serif";
+}
+/* Wrap el.text into lines at a given size. Returns {lines:[{text,widthMm}],heightMm,lineMm} */
+function layoutText(ctx,el,sizePt,pxPerMm){
+  ctx.font=fontString(el,sizePt,pxPerMm);
+  try{ ctx.letterSpacing=(el.letterSpacing*pxPerMm)+"px"; }catch(e){}
+  const maxW=Math.max(4,el.w-2); /* 1 mm padding each side */
+  const raw=expandVars(el.text);
+  const src=el.uppercase?raw.toLocaleUpperCase("sl-SI"):raw;
+  const lines=[];
+  for(const para of src.split("\n")){
+    if(para===""){ lines.push({text:"",widthMm:0}); continue; }
+    let cur="";
+    const words=para.split(/(\s+)/);
+    for(const tok of words){
+      if(tok==="") continue;
+      const trial=cur+tok;
+      if(ctx.measureText(trial).width/pxPerMm<=maxW || cur.trim()===""){
+        cur=trial;
+        /* a single word longer than the box: break it by characters */
+        while(ctx.measureText(cur).width/pxPerMm>maxW && cur.length>1){
+          let cut=cur.length-1;
+          while(cut>1 && ctx.measureText(cur.slice(0,cut)).width/pxPerMm>maxW) cut--;
+          lines.push({text:cur.slice(0,cut),widthMm:ctx.measureText(cur.slice(0,cut)).width/pxPerMm});
+          cur=cur.slice(cut);
+        }
+      }else{
+        lines.push({text:cur.replace(/\s+$/,""),widthMm:ctx.measureText(cur.replace(/\s+$/,"")).width/pxPerMm});
+        cur=tok.replace(/^\s+/,"");
+      }
+    }
+    lines.push({text:cur.replace(/\s+$/,""),widthMm:ctx.measureText(cur.replace(/\s+$/,"")).width/pxPerMm});
+  }
+  try{ ctx.letterSpacing="0px"; }catch(e){}
+  const lineMm=sizePt*25.4/72*el.lineHeight;
+  return {lines:lines,heightMm:lines.length*lineMm,lineMm:lineMm};
+}
+function fitSize(ctx,el,pxPerMm,grow){
+  /* largest size (<= el.size, or up to 160 pt when grow) whose layout fits the box height */
+  let lo=5, hi=grow?120:el.size, best=lo;
+  if(layoutText(ctx,el,hi,pxPerMm).heightMm<=el.h-1) return hi;
+  for(let i=0;i<24;i++){
+    const mid=(lo+hi)/2;
+    if(layoutText(ctx,el,mid,pxPerMm).heightMm<=el.h-1){ best=mid; lo=mid; } else hi=mid;
+  }
+  return Math.floor(best*2)/2;
+}
+
+/* ---------------- drawing ---------------- */
+function roundRectPath(ctx,x,y,w,h,r){
+  r=clamp(r,0,Math.min(w,h)/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function drawBorder(ctx,px){
+  const b=state.border;
+  if(!b || b.style==="none") return;
+  const inset=b.inset, w=LABEL_W-2*inset, h=LABEL_H-2*inset;
+  const radius=(b.style==="rounded"||b.style==="dashed"||b.style==="dotted")?b.radius:Math.min(b.radius,2);
+  ctx.save();
+  ctx.strokeStyle="#000"; ctx.fillStyle="#000";
+  ctx.lineWidth=(b.style==="thick"?Math.max(b.width,1.6):b.width)*px;
+  if(b.style==="dashed") ctx.setLineDash([2.4*px,1.6*px]);
+  if(b.style==="dotted"){ ctx.setLineDash([0.1*px,1.5*px]); ctx.lineCap="round"; }
+  roundRectPath(ctx,inset*px,inset*px,w*px,h*px,radius*px); ctx.stroke();
+  if(b.style==="double"){
+    const g=1.1;
+    ctx.lineWidth=Math.max(0.25,b.width*0.7)*px;
+    roundRectPath(ctx,(inset+g)*px,(inset+g)*px,(w-2*g)*px,(h-2*g)*px,Math.max(0,radius-g)*px); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTextEl(ctx,el,px){
+  let size=el.size;
+  if(el.autofit) size=fitSize(ctx,el,px,false);
+  const lay=layoutText(ctx,el,size,px);
+  el._overflow = lay.heightMm>el.h-0.5;
+  el._usedSize = size;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(el.x*px,el.y*px,el.w*px,el.h*px); ctx.clip();
+  if(el.invert){ ctx.fillStyle="#000"; ctx.fillRect(el.x*px,el.y*px,el.w*px,el.h*px); }
+  ctx.fillStyle=el.invert?"#fff":"#000";
+  ctx.strokeStyle=el.invert?"#fff":"#000";
+  ctx.font=fontString(el,size,px);
+  try{ ctx.letterSpacing=(el.letterSpacing*px)+"px"; }catch(e){}
+  ctx.textBaseline="alphabetic";
+  let startY=el.y+0.5;
+  if(el.valign==="middle") startY=el.y+(el.h-lay.heightMm)/2;
+  if(el.valign==="bottom") startY=el.y+el.h-lay.heightMm-0.5;
+  const ascent=size*25.4/72*0.8;
+  lay.lines.forEach((ln,i)=>{
+    const baseline=(startY+i*lay.lineMm+ascent+(lay.lineMm-size*25.4/72)/2)*px;
+    let x=el.x+1;
+    if(el.align==="center") x=el.x+(el.w-ln.widthMm)/2;
+    if(el.align==="right") x=el.x+el.w-1-ln.widthMm;
+    ctx.textAlign="left";
+    if(ln.text) ctx.fillText(ln.text,x*px,baseline);
+    if((el.underline||el.strike)&&ln.text){
+      ctx.lineWidth=Math.max(1,size*25.4/72*0.055*px);
+      ctx.beginPath();
+      if(el.underline){ const y=baseline+size*25.4/72*0.14*px; ctx.moveTo(x*px,y); ctx.lineTo((x+ln.widthMm)*px,y); }
+      if(el.strike){ const y=baseline-size*25.4/72*0.28*px; ctx.moveTo(x*px,y); ctx.lineTo((x+ln.widthMm)*px,y); }
+      ctx.stroke();
+    }
+  });
+  try{ ctx.letterSpacing="0px"; }catch(e){}
+  ctx.restore();
+}
+function drawShapeEl(ctx,el,px){
+  ctx.save();
+  ctx.strokeStyle="#000"; ctx.fillStyle="#000";
+  ctx.lineWidth=el.stroke*px;
+  if(el.dash==="dashed") ctx.setLineDash([2.4*px,1.6*px]);
+  if(el.dash==="dotted"){ ctx.setLineDash([0.1*px,1.5*px]); ctx.lineCap="round"; }
+  if(el.type==="line"){
+    ctx.beginPath();
+    ctx.moveTo(el.x*px,(el.y+el.h/2)*px);
+    ctx.lineTo((el.x+el.w)*px,(el.y+el.h/2)*px);
+    ctx.stroke();
+  }else if(el.type==="rect"){
+    if(el.fill) ctx.fillRect(el.x*px,el.y*px,el.w*px,el.h*px);
+    else ctx.strokeRect(el.x*px,el.y*px,el.w*px,el.h*px);
+  }else if(el.type==="ellipse"){
+    ctx.beginPath();
+    ctx.ellipse((el.x+el.w/2)*px,(el.y+el.h/2)*px,el.w/2*px,el.h/2*px,0,0,Math.PI*2);
+    if(el.fill) ctx.fill(); else ctx.stroke();
+  }
+  ctx.restore();
+}
+/* px = pixels per mm. opts: {output:bool, guides:bool} */
+function drawLabel(ctx,px,opts){
+  opts=opts||{};
+  ctx.save();
+  ctx.fillStyle="#fff";
+  ctx.fillRect(0,0,LABEL_W*px,LABEL_H*px);
+  if(opts.output) ctx.translate(state.offsetX*px,state.offsetY*px);
+  drawBorder(ctx,px);
+  for(const el of state.elements){
+    if(el.hidden) continue;
+    ctx.save();
+    if(el.rotation){
+      const cx=(el.x+el.w/2)*px, cy=(el.y+el.h/2)*px;
+      ctx.translate(cx,cy); ctx.rotate(el.rotation*Math.PI/180); ctx.translate(-cx,-cy);
+    }
+    if(el.type==="text") drawTextEl(ctx,el,px); else drawShapeEl(ctx,el,px);
+    ctx.restore();
+  }
+  ctx.restore();
+  if(opts.guides){
+    if($("show-grid").checked){
+      ctx.save(); ctx.strokeStyle="rgba(15,118,110,.13)"; ctx.lineWidth=1;
+      for(let x=5;x<LABEL_W;x+=5){ ctx.beginPath(); ctx.moveTo(x*px,0); ctx.lineTo(x*px,LABEL_H*px); ctx.stroke(); }
+      for(let y=5;y<LABEL_H;y+=5){ ctx.beginPath(); ctx.moveTo(0,y*px); ctx.lineTo(LABEL_W*px,y*px); ctx.stroke(); }
+      ctx.restore();
+    }
+    if($("show-safe").checked){
+      ctx.save(); ctx.strokeStyle="rgba(180,83,9,.65)"; ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
+      ctx.strokeRect(3*px,3*px,(LABEL_W-6)*px,(LABEL_H-6)*px); ctx.restore();
+    }
+    const el=sel();
+    if(el && !el.hidden){
+      ctx.save();
+      ctx.strokeStyle="#0f766e"; ctx.lineWidth=2; ctx.setLineDash([]);
+      ctx.strokeRect(el.x*px,el.y*px,el.w*px,el.h*px);
+      ctx.fillStyle="#0f766e";
+      const hs=Math.max(9,1.8*px);
+      ctx.fillRect((el.x+el.w)*px-hs/2,(el.y+el.h)*px-hs/2,hs,hs);
+      ctx.restore();
+    }
+  }
+}
+
+/* ---------------- preview ---------------- */
+const canvas=$("label"), pctx=canvas.getContext("2d");
+function drawPreview(){
+  const wrap=$("label-wrap");
+  const zoom=Number($("zoom").value)/100;
+  const stageW=wrap.parentElement.clientWidth-56;
+  const cssW=clamp(stageW*zoom,280,2400);
+  wrap.style.width=cssW+"px";
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.round(cssW*dpr);
+  canvas.height=Math.round(cssW/2*dpr);
+  drawLabel(pctx,canvas.width/LABEL_W,{guides:true});
+  updateStatus();
+}
+function buildRulers(){
+  const rx=$("ruler-x"), ry=$("ruler-y"); rx.innerHTML=""; ry.innerHTML="";
+  for(let x=0;x<=LABEL_W;x+=5){
+    const i=document.createElement("i"); i.style.left=x+"%";
+    if(x%10===0){ i.className="major"; const b=document.createElement("b"); b.style.left=x+"%"; b.textContent=x; rx.appendChild(b); }
+    rx.appendChild(i);
+  }
+  for(let y=0;y<=LABEL_H;y+=5){
+    const i=document.createElement("i"); i.style.top=(y/LABEL_H*100)+"%";
+    if(y%10===0){ i.className="major"; const b=document.createElement("b"); b.style.top=(y/LABEL_H*100)+"%"; b.textContent=y; ry.appendChild(b); }
+    ry.appendChild(i);
+  }
+}
+function elLabel(el){
+  if(!el) return "—";
+  const kind=t(el.type==="text"?"kindText":el.type==="line"?"kindLine":el.type==="rect"?"kindRect":"kindEllipse");
+  if(el.type==="text"){
+    const first=(el.text||"").split("\n")[0].trim();
+    return kind+(first?": "+(first.length>28?first.slice(0,28)+"…":first):"");
+  }
+  return kind;
+}
+function updateStatus(){
+  const el=sel();
+  $("status-sel").textContent=elLabel(el);
+  $("status-pos").textContent=el?("X "+round1(el.x)+" · Y "+round1(el.y)+" · "+round1(el.w)+" × "+round1(el.h)+" mm"
+    +(el.type==="text"&&el._usedSize&&Math.abs(el._usedSize-el.size)>0.1?" · "+round1(el._usedSize)+" pt":"")):"";
+  $("status-warn").textContent=(el&&el.type==="text"&&el._overflow)?"⚠ "+t("overflow"):"";
+}
+
+/* ---------------- element list ---------------- */
+function renderElList(){
+  const box=$("el-list"); box.innerHTML="";
+  /* topmost first, like a layers panel */
+  [...state.elements].reverse().forEach(el=>{
+    const b=document.createElement("button"); b.type="button";
+    b.className="el-item"+(el.id===selectedId?" sel":"");
+    const kind=document.createElement("span"); kind.className="kind";
+    kind.textContent=el.type==="text"?"T":el.type==="line"?"—":el.type==="rect"?"▭":"◯";
+    const tx=document.createElement("span"); tx.className="t"; tx.textContent=elLabel(el);
+    if(el.hidden) tx.style.opacity=".45";
+    const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
+    eye.addEventListener("click",ev=>{ ev.stopPropagation(); el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
+    b.append(kind,tx,eye);
+    b.addEventListener("click",()=>{ selectedId=el.id; renderElList(); syncProps(); drawPreview(); });
+    box.appendChild(b);
+  });
+  if(!state.elements.length){
+    const p=document.createElement("p"); p.className="hint"; p.textContent="—"; box.appendChild(p);
+  }
+}
+
+
+/* ---------------- history + autosave ---------------- */
+let undoStack=[], redoStack=[], commitTimer=null;
+function snapshot(){ return JSON.stringify(state); }
+function commit(immediate){
+  const push=()=>{
+    const s=snapshot();
+    if(undoStack[undoStack.length-1]!==s){ undoStack.push(s); if(undoStack.length>60) undoStack.shift(); }
+    redoStack.length=0;
+    try{ localStorage.setItem("zs_autosave",s); }catch(e){}
+    updateUndoBtns();
+  };
+  if(immediate){ clearTimeout(commitTimer); push(); }
+  else{ clearTimeout(commitTimer); commitTimer=setTimeout(push,450); }
+}
+function updateUndoBtns(){
+  $("undo-btn").disabled=undoStack.length<2;
+  $("redo-btn").disabled=!redoStack.length;
+}
+function restore(json){
+  try{
+    const s=JSON.parse(json);
+    if(!s||!Array.isArray(s.elements)||!s.border) return false;
+    state=s;
+    state.border=Object.assign({style:"solid",width:0.5,inset:2,radius:2},state.border);
+    state.elements=state.elements.map(el=>el.type==="text"
+      ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
+    if(!sel()) selectedId=state.elements.length?state.elements[0].id:null;
+    syncAll();
+    try{ localStorage.setItem("zs_autosave",snapshot()); }catch(e){}
+    return true;
+  }catch(e){ return false; }
+}
+$("undo-btn").addEventListener("click",()=>{
+  if(undoStack.length<2) return;
+  redoStack.push(undoStack.pop());
+  restore(undoStack[undoStack.length-1]); updateUndoBtns();
+});
+$("redo-btn").addEventListener("click",()=>{
+  if(!redoStack.length) return;
+  const s=redoStack.pop(); undoStack.push(s); restore(s); updateUndoBtns();
+});
+
+/* ---------------- properties panel ---------------- */
+function syncProps(){
+  const el=sel();
+  const isText=!!el&&el.type==="text";
+  $("text-props").hidden=!isText;
+  $("shape-props").hidden=!el||isText;
+  document.querySelectorAll("#p-x,#p-y,#p-w,#p-h,#p-rotation,#dup-el,#del-el,#up-el,#down-el,#centre-h,#centre-v")
+    .forEach(n=>n.disabled=!el);
+  if(!el) return;
+  if(isText){
+    if(document.activeElement!==$("p-text")) $("p-text").value=el.text;
+    $("p-font").value=el.font;
+    $("p-size").value=el.size; $("p-size-range").value=clamp(el.size,6,96);
+    $("p-bold").classList.toggle("active",el.bold);
+    $("p-italic").classList.toggle("active",el.italic);
+    $("p-underline").classList.toggle("active",el.underline);
+    $("p-strike").classList.toggle("active",el.strike);
+    document.querySelectorAll("#p-align button").forEach(b=>b.classList.toggle("active",b.dataset.align===el.align));
+    $("p-lineheight").value=el.lineHeight;
+    $("p-letterspacing").value=el.letterSpacing;
+    $("p-uppercase").checked=el.uppercase;
+    $("p-invert").checked=el.invert;
+    $("p-autofit").checked=el.autofit;
+    $("p-valign").value=el.valign;
+  }else{
+    $("p-stroke").value=el.stroke; $("p-dash").value=el.dash; $("p-fill").checked=el.fill;
+    $("p-fill").disabled=el.type==="line";
+  }
+  $("p-x").value=round1(el.x); $("p-y").value=round1(el.y);
+  $("p-w").value=round1(el.w); $("p-h").value=round1(el.h);
+  $("p-rotation").value=String(el.rotation||0);
+}
+function syncGlobal(){
+  $("design-name").value=state.name||"";
+  $("copies").value=state.copies||1;
+  $("b-style").value=state.border.style;
+  $("b-width").value=state.border.width;
+  $("b-inset").value=state.border.inset;
+  $("b-radius").value=state.border.radius;
+  $("o-dpi").value=String(state.dpi||203);
+  $("o-threshold").value=state.threshold;
+  $("o-bw").checked=!!state.bw;
+  $("o-offsetx").value=state.offsetX;
+  $("o-offsety").value=state.offsetY;
+}
+function syncAll(){ syncGlobal(); renderElList(); syncProps(); drawPreview(); }
+function changed(){ commit(); drawPreview(); }
+function changedList(){ commit(); renderElList(); drawPreview(); }
+
+/* text props events */
+$("p-text").addEventListener("input",e=>{ const el=sel(); if(el&&el.type==="text"){ el.text=e.target.value; changed(); renderElList(); } });
+$("p-font").addEventListener("change",e=>{ const el=sel(); if(el){ el.font=e.target.value; changed(); } });
+function setSize(v){ const el=sel(); if(!el) return; el.size=clamp(Number(v)||12,5,200);
+  $("p-size").value=el.size; $("p-size-range").value=clamp(el.size,6,96); changed(); }
+$("p-size").addEventListener("input",e=>setSize(e.target.value));
+$("p-size-range").addEventListener("input",e=>setSize(e.target.value));
+$("fit-btn").addEventListener("click",()=>{
+  const el=sel(); if(!el||el.type!=="text") return;
+  const c=document.createElement("canvas").getContext("2d");
+  el.size=fitSize(c,el,8,true); el.autofit=true; syncProps(); changed();
+});
+for(const [id,key] of [["p-bold","bold"],["p-italic","italic"],["p-underline","underline"],["p-strike","strike"]]){
+  $(id).addEventListener("click",()=>{ const el=sel(); if(el){ el[key]=!el[key]; syncProps(); changed(); } });
+}
+document.querySelectorAll("#p-align button").forEach(b=>b.addEventListener("click",()=>{
+  const el=sel(); if(el){ el.align=b.dataset.align; syncProps(); changed(); }
+}));
+$("p-lineheight").addEventListener("input",e=>{ const el=sel(); if(el){ el.lineHeight=clamp(Number(e.target.value)||1.12,0.8,2.5); changed(); } });
+$("p-letterspacing").addEventListener("input",e=>{ const el=sel(); if(el){ el.letterSpacing=clamp(Number(e.target.value)||0,-1,5); changed(); } });
+$("p-uppercase").addEventListener("change",e=>{ const el=sel(); if(el){ el.uppercase=e.target.checked; changed(); } });
+$("p-invert").addEventListener("change",e=>{ const el=sel(); if(el){ el.invert=e.target.checked; changed(); } });
+$("p-autofit").addEventListener("change",e=>{ const el=sel(); if(el){ el.autofit=e.target.checked; changed(); } });
+$("p-valign").addEventListener("change",e=>{ const el=sel(); if(el){ el.valign=e.target.value; changed(); } });
+/* shape props */
+$("p-stroke").addEventListener("input",e=>{ const el=sel(); if(el){ el.stroke=clamp(Number(e.target.value)||0.5,0.1,5); changed(); } });
+$("p-dash").addEventListener("change",e=>{ const el=sel(); if(el){ el.dash=e.target.value; changed(); } });
+$("p-fill").addEventListener("change",e=>{ const el=sel(); if(el){ el.fill=e.target.checked; changed(); } });
+/* geometry */
+for(const [id,key,min] of [["p-x","x",-20],["p-y","y",-20],["p-w","w",2],["p-h","h",2]]){
+  $(id).addEventListener("input",e=>{ const el=sel(); if(el){ el[key]=Math.max(min,Number(e.target.value)||0); changed(); } });
+}
+$("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el){ el.rotation=Number(e.target.value); changed(); } });
+$("centre-h").addEventListener("click",()=>{ const el=sel(); if(el){ el.x=round1((LABEL_W-el.w)/2); syncProps(); changed(); } });
+$("centre-v").addEventListener("click",()=>{ const el=sel(); if(el){ el.y=round1((LABEL_H-el.h)/2); syncProps(); changed(); } });
+$("dup-el").addEventListener("click",()=>{
+  const el=sel(); if(!el) return;
+  const copy=JSON.parse(JSON.stringify(el)); copy.id=nextId();
+  copy.x=clamp(copy.x+3,0,LABEL_W-4); copy.y=clamp(copy.y+3,0,LABEL_H-4);
+  state.elements.push(copy); selectedId=copy.id; commit(true); syncAll();
+});
+$("del-el").addEventListener("click",()=>{
+  const el=sel(); if(!el) return;
+  state.elements=state.elements.filter(e=>e.id!==el.id);
+  selectedId=state.elements.length?state.elements[state.elements.length-1].id:null;
+  commit(true); syncAll();
+});
+function moveLayer(dir){
+  const i=state.elements.findIndex(e=>e.id===selectedId); if(i<0) return;
+  const j=i+dir; if(j<0||j>=state.elements.length) return;
+  [state.elements[i],state.elements[j]]=[state.elements[j],state.elements[i]];
+  commit(true); renderElList(); drawPreview();
+}
+$("up-el").addEventListener("click",()=>moveLayer(1));
+$("down-el").addEventListener("click",()=>moveLayer(-1));
+/* add elements */
+function addEl(el){ state.elements.push(el); selectedId=el.id; commit(true); syncAll(); return el; }
+$("add-text").addEventListener("click",()=>{
+  addEl(textEl({x:10,y:18,w:80,h:14,text:"New text",size:20,bold:true}));
+  const ta=$("p-text"); ta.focus(); ta.select();
+});
+$("add-line").addEventListener("click",()=>addEl(shapeEl("line",{})));
+$("add-rect").addEventListener("click",()=>addEl(shapeEl("rect",{x:8,y:8,w:84,h:34})));
+$("add-ellipse").addEventListener("click",()=>addEl(shapeEl("ellipse",{x:30,y:8,w:40,h:34})));
+/* symbols + variables */
+const SYMBOLS=["☐","☑","✓","✗","⚠","★","•","–","—","→","←","↑","↓","°","×","/","(",")",":",";"];
+SYMBOLS.forEach(s=>{
+  const b=document.createElement("button"); b.type="button"; b.textContent=s; b.title="Insert "+s;
+  b.addEventListener("click",()=>insertIntoText(s));
+  $("symbols").appendChild(b);
+});
+document.querySelectorAll("[data-var]").forEach(b=>b.addEventListener("click",()=>insertIntoText(b.dataset.var)));
+function insertIntoText(s){
+  const el=sel(); if(!el||el.type!=="text") return;
+  const ta=$("p-text");
+  const a=ta.selectionStart??ta.value.length, b=ta.selectionEnd??a;
+  ta.value=ta.value.slice(0,a)+s+ta.value.slice(b);
+  el.text=ta.value;
+  ta.focus(); ta.selectionStart=ta.selectionEnd=a+s.length;
+  changed(); renderElList();
+}
+/* border + output settings */
+$("b-style").addEventListener("change",e=>{ state.border.style=e.target.value; changed(); });
+$("b-width").addEventListener("input",e=>{ state.border.width=clamp(Number(e.target.value)||0.5,0.1,4); changed(); });
+$("b-inset").addEventListener("input",e=>{ state.border.inset=clamp(Number(e.target.value)||0,0,10); changed(); });
+$("b-radius").addEventListener("input",e=>{ state.border.radius=clamp(Number(e.target.value)||0,0,12); changed(); });
+$("copies").addEventListener("input",e=>{ state.copies=clamp(Math.round(Number(e.target.value)||1),1,999); commit(); });
+$("design-name").addEventListener("input",e=>{ state.name=e.target.value; commit(); });
+$("o-dpi").addEventListener("change",e=>{ state.dpi=Number(e.target.value); commit(); });
+$("o-threshold").addEventListener("input",e=>{ state.threshold=clamp(Number(e.target.value)||180,40,250); commit(); });
+$("o-bw").addEventListener("change",e=>{ state.bw=e.target.checked; commit(); });
+$("o-offsetx").addEventListener("input",e=>{ state.offsetX=clamp(Number(e.target.value)||0,-6,6); commit(); });
+$("o-offsety").addEventListener("input",e=>{ state.offsetY=clamp(Number(e.target.value)||0,-6,6); commit(); });
+$("show-grid").addEventListener("change",drawPreview);
+$("show-safe").addEventListener("change",drawPreview);
+$("zoom").addEventListener("input",drawPreview);
+window.addEventListener("resize",drawPreview);
+$("lang-btn").addEventListener("click",()=>{
+  lang=lang==="en"?"sl":"en";
+  try{ localStorage.setItem("zs_lang",lang); }catch(e){}
+  applyLang();
+});
+
+/* ---------------- canvas dragging ---------------- */
+let drag=null;
+function canvasPos(ev){
+  const r=canvas.getBoundingClientRect();
+  return {x:(ev.clientX-r.left)/r.width*LABEL_W, y:(ev.clientY-r.top)/r.height*LABEL_H};
+}
+canvas.addEventListener("pointerdown",ev=>{
+  const p=canvasPos(ev);
+  const cur=sel();
+  if(cur && Math.abs(p.x-(cur.x+cur.w))<2.2 && Math.abs(p.y-(cur.y+cur.h))<2.2){
+    drag={mode:"resize",el:cur}; canvas.setPointerCapture(ev.pointerId); return;
+  }
+  for(let i=state.elements.length-1;i>=0;i--){
+    const el=state.elements[i]; if(el.hidden) continue;
+    if(p.x>=el.x&&p.x<=el.x+el.w&&p.y>=el.y&&p.y<=el.y+el.h){
+      selectedId=el.id; renderElList(); syncProps(); drawPreview();
+      drag={mode:"move",el:el,dx:p.x-el.x,dy:p.y-el.y,moved:false};
+      canvas.setPointerCapture(ev.pointerId);
+      canvas.style.cursor="grabbing";
+      return;
+    }
+  }
+  selectedId=null; renderElList(); syncProps(); drawPreview();
+});
+canvas.addEventListener("pointermove",ev=>{
+  if(!drag) return;
+  const p=canvasPos(ev), el=drag.el;
+  const snap=v=>ev.altKey?round1(v):Math.round(v*2)/2;
+  if(drag.mode==="move"){
+    el.x=clamp(snap(p.x-drag.dx),-el.w+4,LABEL_W-4);
+    el.y=clamp(snap(p.y-drag.dy),-el.h+4,LABEL_H-4);
+    drag.moved=true;
+  }else{
+    el.w=clamp(snap(p.x-el.x),4,LABEL_W-el.x+10);
+    el.h=clamp(snap(p.y-el.y),3,LABEL_H-el.y+10);
+    drag.moved=true;
+  }
+  syncProps(); drawPreview();
+});
+function endDrag(){
+  if(drag&&drag.moved) commit(true);
+  drag=null; canvas.style.cursor="default";
+}
+canvas.addEventListener("pointerup",endDrag);
+canvas.addEventListener("pointercancel",endDrag);
+canvas.addEventListener("dblclick",()=>{
+  const el=sel();
+  if(el&&el.type==="text"){ const ta=$("p-text"); ta.focus(); ta.select(); }
+});
+
+/* ---------------- keyboard ---------------- */
+document.addEventListener("keydown",ev=>{
+  const tag=(document.activeElement||{}).tagName;
+  const typing=tag==="TEXTAREA"||tag==="INPUT"||tag==="SELECT";
+  if((ev.ctrlKey||ev.metaKey)&&ev.key==="Enter"){ ev.preventDefault(); doPrint(); return; }
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="p"){ ev.preventDefault(); doPrint(); return; }
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="e"){ ev.preventDefault(); downloadPDF(); return; }
+  if(!typing&&(ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="z"){ ev.preventDefault(); $("undo-btn").click(); return; }
+  if(!typing&&(ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="y"){ ev.preventDefault(); $("redo-btn").click(); return; }
+  if(typing){
+    if((ev.ctrlKey||ev.metaKey)&&["b","i","u"].includes(ev.key.toLowerCase())){
+      const el=sel(); if(el&&el.type==="text"){
+        ev.preventDefault();
+        const key={b:"bold",i:"italic",u:"underline"}[ev.key.toLowerCase()];
+        el[key]=!el[key]; syncProps(); changed();
+      }
+    }
+    return;
+  }
+  const el=sel(); if(!el) return;
+  const step=ev.shiftKey?0.1:0.5;
+  if(ev.key==="ArrowLeft"){ el.x=round1(el.x-step); }
+  else if(ev.key==="ArrowRight"){ el.x=round1(el.x+step); }
+  else if(ev.key==="ArrowUp"){ el.y=round1(el.y-step); }
+  else if(ev.key==="ArrowDown"){ el.y=round1(el.y+step); }
+  else if(ev.key==="Delete"||ev.key==="Backspace"){ $("del-el").click(); return; }
+  else return;
+  ev.preventDefault(); syncProps(); changed();
+});
+
+/* ---------------- saved designs ---------------- */
+function loadPresets(){
+  try{ return JSON.parse(localStorage.getItem("zs_presets")||"{}"); }catch(e){ return {}; }
+}
+function refreshPresetList(){
+  const presets=loadPresets(), selEl=$("preset-select");
+  selEl.innerHTML="<option value=''>—</option>";
+  Object.keys(presets).sort().forEach(name=>{
+    const o=document.createElement("option"); o.value=name; o.textContent=name; selEl.appendChild(o);
+  });
+}
+$("save-preset").addEventListener("click",()=>{
+  const name=(state.name||"").trim()||t("untitled");
+  state.name=name; $("design-name").value=name;
+  const presets=loadPresets(); presets[name]=JSON.parse(snapshot());
+  try{ localStorage.setItem("zs_presets",JSON.stringify(presets)); }catch(e){}
+  refreshPresetList(); $("preset-select").value=name; toast(t("saved"));
+});
+$("preset-select").addEventListener("change",e=>{
+  const presets=loadPresets();
+  if(e.target.value&&presets[e.target.value]){
+    if(restore(JSON.stringify(presets[e.target.value]))){ commit(true); toast(t("loaded")); }
+  }
+});
+$("delete-preset").addEventListener("click",()=>{
+  const name=$("preset-select").value; if(!name) return;
+  const presets=loadPresets(); delete presets[name];
+  try{ localStorage.setItem("zs_presets",JSON.stringify(presets)); }catch(e){}
+  refreshPresetList(); toast(t("deleted"));
+});
+function fileName(ext){
+  const base=(state.name||"sticker").trim().toLowerCase()
+    .replaceAll("č","c").replaceAll("š","s").replaceAll("ž","z")
+    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"sticker";
+  const d=new Date(), pad=n=>String(n).padStart(2,"0");
+  return base+"-100x50-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes())+"."+ext;
+}
+function download(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+$("export-json").addEventListener("click",()=>{
+  download(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),fileName("json"));
+});
+$("import-json").addEventListener("click",()=>$("import-file").click());
+$("import-file").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(txt=>{
+    if(restore(txt)){ commit(true); toast(t("imported")); }
+    else toast(t("importFail"));
+  }).catch(()=>toast(t("importFail")));
+  e.target.value="";
+});
+
+/* ---------------- output rendering ---------------- */
+function outputCanvas(dpi){
+  const pxPerMm=dpi===203?8:dpi/25.4;         /* ZD220 native: exactly 8 dots/mm */
+  const c=document.createElement("canvas");
+  c.width=Math.round(LABEL_W*pxPerMm); c.height=Math.round(LABEL_H*pxPerMm);
+  drawLabel(c.getContext("2d"),pxPerMm,{output:true});
+  return c;
+}
+function grayPixels(c){
+  const ctx=c.getContext("2d");
+  const img=ctx.getImageData(0,0,c.width,c.height), d=img.data;
+  const gray=new Uint8Array(c.width*c.height);
+  for(let i=0,j=0;i<d.length;i+=4,j++){
+    let g=Math.round(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]);
+    if(state.bw) g=g<state.threshold?0:255;
+    gray[j]=g;
+  }
+  return gray;
+}
+function bwCanvas(c){
+  if(!state.bw) return c;
+  const gray=grayPixels(c), ctx=c.getContext("2d");
+  const img=ctx.createImageData(c.width,c.height);
+  for(let j=0;j<gray.length;j++){
+    img.data[j*4]=img.data[j*4+1]=img.data[j*4+2]=gray[j]; img.data[j*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  return c;
+}
+function doPrint(){
+  const c=bwCanvas(outputCanvas(203));
+  const url=c.toDataURL("image/png");
+  const area=$("print-area"); area.innerHTML="";
+  const n=clamp(state.copies||1,1,999);
+  for(let i=0;i<n;i++){ const img=document.createElement("img"); img.src=url; img.alt=""; area.appendChild(img); }
+  toast(t("printHint"));
+  setTimeout(()=>window.print(),60);
+}
+$("print-btn").addEventListener("click",doPrint);
+$("print-btn2").addEventListener("click",doPrint);
+$("png-btn").addEventListener("click",()=>{
+  bwCanvas(outputCanvas(state.dpi||203)).toBlob(b=>{ download(b,fileName("png")); toast(t("pngDone")); },"image/png");
+});
+
+/* --- PDF: exact 100x50 mm page, grayscale image, no library --- */
+function zlibStored(data){
+  /* zlib stream made of stored (uncompressed) DEFLATE blocks + Adler-32 */
+  const blocks=[];
+  let adlerA=1, adlerB=0;
+  for(let i=0;i<data.length;i++){ adlerA=(adlerA+data[i])%65521; adlerB=(adlerB+adlerA)%65521; }
+  const out=[0x78,0x01];
+  for(let off=0;off<data.length||off===0;off+=65535){
+    const chunk=data.subarray(off,Math.min(off+65535,data.length));
+    const last=off+chunk.length>=data.length?1:0;
+    out.push(last,chunk.length&255,(chunk.length>>8)&255,(~chunk.length)&255,((~chunk.length)>>8)&255);
+    for(const byte of chunk) out.push(byte);
+    if(last) break;
+  }
+  const adler=(adlerB<<16)|adlerA;
+  out.push((adler>>>24)&255,(adler>>>16)&255,(adler>>>8)&255,adler&255);
+  return new Uint8Array(out);
+}
+async function buildPDF(){
+  const c=outputCanvas(state.dpi||203);
+  const gray=grayPixels(c);
+  let imgStream;
+  try{
+    const cs=new CompressionStream("deflate");
+    const buf=await new Response(new Blob([gray]).stream().pipeThrough(cs)).arrayBuffer();
+    imgStream=new Uint8Array(buf);
+  }catch(e){ imgStream=zlibStored(gray); }
+  const Wpt=(LABEL_W*72/25.4).toFixed(3), Hpt=(LABEL_H*72/25.4).toFixed(3);
+  const copies=clamp(state.copies||1,1,999);
+  const enc=new TextEncoder();
+  const parts=[]; let length=0; const offsets=[];
+  const push=data=>{ const b=typeof data==="string"?enc.encode(data):data; parts.push(b); length+=b.length; };
+  const obj=(num,body)=>{
+    offsets[num]=length;
+    push(num+" 0 obj\n"); 
+    if(typeof body==="function") body(); else push(body);
+    push("\nendobj\n");
+  };
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  const pageNums=[], contentNums=[];
+  for(let i=0;i<copies;i++){ pageNums.push(5+i*2); contentNums.push(6+i*2); }
+  const infoNum=5+copies*2;
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids ["+pageNums.map(n=>n+" 0 R").join(" ")+"] /Count "+copies+" >>");
+  obj(3,()=>{
+    push("<< /Type /XObject /Subtype /Image /Width "+c.width+" /Height "+c.height+
+         " /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length "+imgStream.length+" >>\nstream\n");
+    push(imgStream); push("\nendstream");
+  });
+  obj(4,"<< /XObject << /Im0 3 0 R >> >>");
+  const content="q "+Wpt+" 0 0 "+Hpt+" 0 0 cm /Im0 Do Q";
+  for(let i=0;i<copies;i++){
+    obj(pageNums[i],"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+Wpt+" "+Hpt+
+      "] /Resources 4 0 R /Contents "+contentNums[i]+" 0 R >>");
+    obj(contentNums[i],"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+  }
+  const title=(state.name||"Sticker 100x50").normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .replace(/[^\x20-\x7E]/g," ").replace(/[()\\]/g," ").trim()||"Sticker";
+  obj(infoNum,"<< /Title ("+title+" - 100 x 50 mm) /Creator (Zebra Sticker 100x50) /Producer (Zebra Sticker 100x50) >>");
+  const xrefPos=length, total=infoNum+1;
+  let xref="xref\n0 "+total+"\n0000000000 65535 f \n";
+  for(let i=1;i<total;i++) xref+=String(offsets[i]).padStart(10,"0")+" 00000 n \n";
+  push(xref+"trailer\n<< /Size "+total+" /Root 1 0 R /Info "+infoNum+" 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+async function downloadPDF(){ download(await buildPDF(),fileName("pdf")); toast(t("pdfDone")); }
+$("pdf-btn").addEventListener("click",downloadPDF);
+$("pdf-btn2").addEventListener("click",downloadPDF);
+
+/* --- ZPL: native 800x400 graphic field --- */
+function buildZPL(){
+  const c=outputCanvas(203);              /* 800 x 400 dots */
+  const gray=grayPixels(c);
+  const bytesPerRow=Math.ceil(c.width/8);
+  let hex="";
+  for(let y=0;y<c.height;y++){
+    for(let bx=0;bx<bytesPerRow;bx++){
+      let byte=0;
+      for(let bit=0;bit<8;bit++){
+        const x=bx*8+bit;
+        const dark=x<c.width && gray[y*c.width+x]<state.threshold;
+        if(dark) byte|=(0x80>>bit);
+      }
+      hex+=byte.toString(16).padStart(2,"0").toUpperCase();
+    }
+  }
+  const total=bytesPerRow*c.height;
+  return "^XA\n^CI28\n^PW800\n^LL400\n^LH0,0\n^FO0,0^GFA,"+total+","+total+","+bytesPerRow+","+hex+"^FS\n^PQ"+
+    clamp(state.copies||1,1,999)+"\n^XZ\n";
+}
+$("zpl-btn").addEventListener("click",()=>{
+  download(new Blob([buildZPL()],{type:"text/plain"}),fileName("zpl"));
+  toast(t("zplDone"));
+});
+$("copy-zpl").addEventListener("click",async()=>{
+  try{ await navigator.clipboard.writeText(buildZPL()); toast(t("zplCopied")); }
+  catch(e){ download(new Blob([buildZPL()],{type:"text/plain"}),fileName("zpl")); toast(t("zplDone")); }
+});
+
+/* ---------------- toast ---------------- */
+let toastTimer=null;
+function toast(msg){
+  const el=$("toast"); el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),3400);
+}
+
+/* ---------------- About window ---------------- */
+(function(){
+  for(const id of ["app-version","about-version","about-version-row"]){
+    const el=$(id); if(el) el.textContent=APP_VERSION;
+  }
+  const dlg=$("about-dialog");
+  $("about-btn").addEventListener("click",()=>{
+    if(typeof dlg.showModal==="function") dlg.showModal();
+    else dlg.setAttribute("open","");
+    $("about-close").focus();
+  });
+  $("about-close").addEventListener("click",()=>dlg.close());
+  dlg.addEventListener("click",ev=>{
+    const r=dlg.getBoundingClientRect();
+    if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom) dlg.close();
+  });
+})();
+
+/* ---------------- init ---------------- */
+buildFontPicker();
+buildRulers();
+(function init(){
+  let restored=false;
+  try{
+    const saved=localStorage.getItem("zs_autosave");
+    if(saved) restored=restore(saved);
+  }catch(e){}
+  if(!restored){ syncAll(); }
+  undoStack=[snapshot()]; redoStack=[]; updateUndoBtns();
+  refreshPresetList();
+  applyLang();
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>drawPreview());
+  const el=sel();
+  if(el&&el.type==="text"&&window.innerWidth>960){
+    const ta=$("p-text"); ta.focus(); ta.select();
+  }
+})();
+
+</script>
+</body>
+</html>

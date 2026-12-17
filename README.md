@@ -1,0 +1,89 @@
+# Zebra Sticker 100×50 — Quick Print
+
+A portable, single-file sticker designer for **100 mm × 50 mm** labels on a
+**Zebra ZD220** (203 dpi). Built as a quicker alternative to gLabels for the
+common case: type custom text, format it, print it — or export an exact-size PDF.
+
+**Version 0.1** · Developer: Boris Bjeljac · borisbjeljac5@gmail.com
+
+## Use it (no installation)
+
+1. Download **`index.html`** from this repository (or copy it from a USB drive).
+2. Double-click it. It opens in Firefox, Edge or Chrome.
+3. Type your text, pick a template / font / border, press **Print**
+   (or `Ctrl+Enter`).
+
+That is the whole installation. The file works completely offline, needs no
+administrator rights, and carries its fonts inside itself, so it looks and
+prints the same on every PC. Keep it on a USB drive, on the work PC desktop,
+or open it from GitHub Pages.
+
+## One-time printer setup (Windows)
+
+1. Open the **Zebra ZD220** printer preferences and set the label / paper size
+   to **100 × 50 mm**. If it is not listed, create a custom size of exactly
+   100 × 50 mm.
+2. In the print dialog choose the ZD220, scale **100 % (Actual size)**,
+   margins **None**, headers and footers **off**.
+3. Print one test sticker. If the print is shifted, correct it once with the
+   **calibration offset X / Y** in the app — it is remembered on that computer.
+
+## Features
+
+- **Quick text first**: the app opens with the text selected — type and print.
+  `Ctrl+Enter` prints, `Ctrl+E` exports PDF, `Ctrl+B/I/U` format.
+- **Templates**: quick big text, title + lines, warning header (white on
+  black), name / room, date + note, checklist, two columns, blank.
+- **Elements** (gLabels-style): multiple text blocks, lines, rectangles and
+  ellipses; drag to move, drag the corner to resize, arrow keys to nudge,
+  layers list with show/hide, duplicate, bring forward / send backward,
+  rotation, exact position and size in mm.
+- **Text formatting**: font picker, size in pt with *Fit box* and
+  shrink-to-fit, **bold**, *italic*, underline, strikethrough, alignment,
+  vertical alignment, line height, letter spacing, UPPERCASE, white-on-black.
+- **Fonts**: Noto Sans, Noto Sans Condensed and Liberation Sans are embedded
+  in the file (regular, bold, italic and bold-italic, including č š ž), so
+  they work offline everywhere. Inter, Roboto, Open Sans, Source Sans 3,
+  Ubuntu, Fira Sans, Lato, Montserrat, Work Sans, IBM Plex Sans, Atkinson
+  Hyperlegible and DejaVu Sans are offered too and used when installed.
+  All are open fonts.
+- **Border picker**: none, solid, rounded, dashed, dotted, double line or
+  thick frame, with thickness, distance from edge and corner radius.
+- **Variables**: `{date}`, `{time}` and `{datetime}` are filled in at print
+  time. Symbol buttons insert ☐ ☑ ✓ ⚠ ★ → and more.
+- **Output**:
+  - **Print** directly to the ZD220, any number of copies, one exact
+    100 × 50 mm page per sticker.
+  - **PDF** with a page size of exactly 100 × 50 mm (283.465 × 141.732 pt),
+    at 203 dpi (printer-native) or 300 dpi.
+  - **PNG** at 800 × 400 dots (203 dpi) or 300 dpi.
+  - **ZPL** in the printer's own language (`^PW800 ^LL400`, graphic field),
+    downloadable or copied to the clipboard, for sending with Zebra Setup
+    Utilities if browser printing ever misbehaves.
+  - Pure black & white output with an adjustable threshold (recommended for
+    thermal printing) and X/Y calibration offset.
+- **Saved designs**: autosave on the computer, named designs, and
+  export/import of design files (JSON) to carry between PCs.
+- **English / Slovenian** interface toggle (EN/SL button), and an **About**
+  button showing the version, developer and contact email.
+- Undo/redo, mm rulers, 5 mm grid and a 3 mm safe-margin guide
+  (guides never print).
+
+What you see is what prints: one drawing routine renders the preview, the
+printed page, the PDF, the PNG and the ZPL, all from the same 100 × 50 mm
+design.
+
+## Repository layout
+
+| File | Purpose |
+|---|---|
+| `index.html` | The finished portable app — this is the file to copy to USB. Also served by GitHub Pages. |
+| `src/template.html` | App source (HTML/CSS/JS) with a placeholder for the fonts. |
+| `src/fonts.css` | Embedded open fonts as base64 `@font-face` rules (Latin + Latin Extended subsets). |
+| `build.py` | Rebuilds `index.html` from `src/` (`python3 build.py`). |
+
+## Licences
+
+App code: MIT (see `LICENSE`).
+Embedded fonts: Noto Sans and Noto Sans Condensed © Google, Liberation Sans
+© Red Hat — all under the SIL Open Font License 1.1.
