@@ -36,6 +36,9 @@ function loginPage(error) {
   button{width:100%;margin-top:14px;padding:12px;border:none;border-radius:10px;
          background:#0f766e;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
   .err{color:#b3261e;font-size:13.5px;font-weight:600;margin-top:12px;min-height:18px}
+  .remember{display:flex;align-items:center;justify-content:center;gap:8px;
+            margin-top:14px;font-size:14px;color:#17202a;cursor:pointer}
+  .remember input{width:18px;height:18px;padding:0;accent-color:#0f766e;cursor:pointer}
 </style></head><body>
 <form class="card" method="POST" action="/__pin">
   <div class="logo" aria-hidden="true"></div>
@@ -43,6 +46,8 @@ function loginPage(error) {
   <p>Enter the PIN to continue</p>
   <input name="pin" type="password" inputmode="numeric" autocomplete="off"
          autofocus required aria-label="PIN">
+  <label class="remember"><input type="checkbox" name="remember" value="24h">
+    Remember this browser for 24 hours</label>
   <button type="submit">Unlock</button>
   <div class="err">${error ? "Wrong PIN, try again." : ""}</div>
 </form></body></html>`, {
@@ -65,11 +70,13 @@ export async function onRequest(context) {
     const form = await request.formData();
     const given = String(form.get("pin") || "").trim();
     if (given === pin) {
+      const remember = form.get("remember") === "24h";
+      const maxAge = remember ? `; Max-Age=${60 * 60 * 24}` : "";
       return new Response(null, {
         status: 303,
         headers: {
           location: "/",
-          "set-cookie": `${COOKIE}=${expected}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`
+          "set-cookie": `${COOKIE}=${expected}; Path=/; HttpOnly; Secure; SameSite=Lax${maxAge}`
         }
       });
     }
