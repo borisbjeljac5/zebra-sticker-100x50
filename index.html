@@ -769,7 +769,7 @@ function defaultState(){
   return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,groups:{},
     border:{style:"none",width:0.5,inset:2,radius:2.5},
     elements:[
-      textEl({x:0,y:0,w:100,h:50,text:"",size:28,align:"left",valign:"top",autofit:true})
+      textEl({x:3,y:3,w:94,h:44,text:"",size:28,align:"left",valign:"top",autofit:true})
     ]};
 }
 let state = defaultState();
@@ -792,7 +792,7 @@ function pruneSelection(){
 /* templates: [key, thumb bars, builder] */
 const TEMPLATES = [
  ["tplPlain",[[4,3,80,26]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
-   elements:[textEl({x:0,y:0,w:100,h:50,text:"",size:28,align:"left",valign:"top",autofit:true})]})],
+   elements:[textEl({x:3,y:3,w:94,h:44,text:"",size:28,align:"left",valign:"top",autofit:true})]})],
  ["tplQuick",[[12,10,64,12],[30,27,28,5]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
    elements:[textEl({x:5,y:8,w:90,h:34,text:"Type your text here",size:36,bold:true})]})],
  ["tplTitle",[[14,5,60,8],[10,17,68,4],[10,24,52,4]],()=>({border:{style:"none",width:0.5,inset:2,radius:0},
