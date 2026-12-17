@@ -1774,18 +1774,19 @@ function bwCanvas(c){
   ctx.putImageData(img,0,0);
   return c;
 }
-function doPrint(){
-  let c=bwCanvas(outputCanvas(203));
+function orientCanvas(c){
   const orient=$("o-orient").value;
-  const rotated=(orient==="rotated"||orient==="rotated-ccw");
-  if(rotated){
-    const r=document.createElement("canvas"); r.width=c.height; r.height=c.width;
-    const rx=r.getContext("2d");
-    if(orient==="rotated"){ rx.translate(r.width,0); rx.rotate(Math.PI/2); }
-    else{ rx.translate(0,r.height); rx.rotate(-Math.PI/2); }
-    rx.drawImage(c,0,0);
-    c=r;
-  }
+  if(orient!=="rotated"&&orient!=="rotated-ccw") return c;
+  const r=document.createElement("canvas"); r.width=c.height; r.height=c.width;
+  const rx=r.getContext("2d");
+  if(orient==="rotated"){ rx.translate(r.width,0); rx.rotate(Math.PI/2); }
+  else{ rx.translate(0,r.height); rx.rotate(-Math.PI/2); }
+  rx.drawImage(c,0,0);
+  return r;
+}
+function doPrint(){
+  let c=orientCanvas(bwCanvas(outputCanvas(203)));
+  const rotated=c.width<c.height;
   let pageStyle=document.getElementById("page-style");
   if(!pageStyle){ pageStyle=document.createElement("style"); pageStyle.id="page-style"; document.head.appendChild(pageStyle); }
   pageStyle.textContent="@page{size:"+(rotated?"50mm 100mm":"100mm 50mm")+";margin:0}";
@@ -1822,7 +1823,7 @@ function zlibStored(data){
   return new Uint8Array(out);
 }
 async function buildPDF(){
-  const c=outputCanvas(state.dpi||203);
+  const c=orientCanvas(outputCanvas(state.dpi||203));
   const gray=grayPixels(c);
   let imgStream;
   try{
@@ -1830,7 +1831,8 @@ async function buildPDF(){
     const buf=await new Response(new Blob([gray]).stream().pipeThrough(cs)).arrayBuffer();
     imgStream=new Uint8Array(buf);
   }catch(e){ imgStream=zlibStored(gray); }
-  const Wpt=(LABEL_W*72/25.4).toFixed(3), Hpt=(LABEL_H*72/25.4).toFixed(3);
+  const pwMm=c.width>c.height?LABEL_W:LABEL_H, phMm=c.width>c.height?LABEL_H:LABEL_W;
+  const Wpt=(pwMm*72/25.4).toFixed(3), Hpt=(phMm*72/25.4).toFixed(3);
   const copies=clamp(state.copies||1,1,999);
   const enc=new TextEncoder();
   const parts=[]; let length=0; const offsets=[];
