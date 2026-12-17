@@ -83,6 +83,28 @@ What you see is what prints: one drawing routine renders the preview, the
 printed page, the PDF, the PNG and the ZPL, all from the same 100 × 50 mm
 design.
 
+## Portable Windows app (.exe)
+
+The same web app is also packed as a **single click-and-run Windows
+program**: `Zebra-Sticker-100x50-0.2.0-Windows-portable.exe` (about 72 MB,
+the size is the embedded Chromium engine). Copy that one file to a USB
+drive, double-click it on any Windows 10/11 PC — no installation, no
+administrator rights, no internet. It opens in its own window with a
+File / Edit / View / Help menu, an About window, proper save dialogs for
+PDF/PNG/ZPL exports, and printing through the normal Windows print dialog
+(choose the ZD220, 100 × 50 mm, 100 % scale, no margins).
+
+Saved designs, block layout and settings are stored in a
+`ZebraStickerData` folder created next to the .exe, so they travel on the
+USB drive with the app. The .exe is unsigned, so Windows SmartScreen may
+warn on first run: choose **More info → Run anyway**.
+
+Build it yourself: `python3 build.py`, copy `index.html` to
+`desktop/app/index.html`, then in `desktop/` run `npm install` and
+`npm run dist:win`. The GitHub Actions workflow in
+`.github/workflows/build.yml` does the same on a Windows runner and
+attaches the .exe to version-tag releases.
+
 ## Repository layout
 
 | File | Purpose |
@@ -91,6 +113,8 @@ design.
 | `src/template.html` | App source (HTML/CSS/JS) with a placeholder for the fonts. |
 | `src/fonts.css` | Embedded open fonts as base64 `@font-face` rules (Latin + Latin Extended subsets). |
 | `build.py` | Rebuilds `index.html` from `src/` (`python3 build.py`). |
+| `desktop/` | Electron shell that packs the web app into the portable Windows .exe. |
+| `.github/workflows/build.yml` | Builds the portable .exe on GitHub Actions and attaches it to releases. |
 
 ## Licences
 
