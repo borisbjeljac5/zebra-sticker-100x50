@@ -543,7 +543,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <select id="o-orient">
           <option value="landscape" data-t="orientLand">Landscape page 100×50 mm</option>
           <option value="rotated" data-t="orientRot">Rotated page 50×100 mm (Zebra driver portrait)</option>
-          <option value="rotated-ccw" data-t="orientRotCcw">Rotated other way 50×100 mm</option>
+          <option value="rotated-ccw" data-t="orientRotCcw" selected>Rotated other way 50×100 mm (Zebra driver portrait, default)</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" id="o-bw"> <span data-t="pureBW">Pure black &amp; white output (recommended for thermal)</span></label>
@@ -641,7 +641,7 @@ centreH:"Centre ↔",centreV:"Centre ↕",duplicate:"Duplicate",forward:"Forward
 border:"Sticker border",borderStyle:"Border style",borderNone:"No border",borderSolid:"Solid",
 borderRounded:"Rounded corners",borderDashed:"Dashed",borderDotted:"Dotted",borderDouble:"Double line",borderThick:"Thick frame",
 thickness:"Thickness",inset:"Distance from edge",cornerRadius:"Corner radius",
-output:"Output",printOrient:"Print orientation",orientLand:"Landscape page 100×50 mm",orientRot:"Rotated page 50×100 mm (Zebra driver portrait)",orientRotCcw:"Rotated other way 50×100 mm",copyZpl:"Copy ZPL to clipboard",resolution:"PDF / PNG resolution",bwThreshold:"Black/white threshold",
+output:"Output",printOrient:"Print orientation",orientLand:"Landscape page 100×50 mm",orientRot:"Rotated page 50×100 mm (Zebra driver portrait)",orientRotCcw:"Rotated other way 50×100 mm (Zebra driver portrait, default)",copyZpl:"Copy ZPL to clipboard",resolution:"PDF / PNG resolution",bwThreshold:"Black/white threshold",
 pureBW:"Pure black & white output (recommended for thermal)",calX:"Calibration offset X",calY:"Calibration offset Y",
 calHint:"Calibration shifts only the printed / exported sticker, not the preview, so you can line it up with your label stock once.",
 version:"version",developer:"Developer",
@@ -690,7 +690,7 @@ centreH:"Sredina ↔",centreV:"Sredina ↕",duplicate:"Podvoji",forward:"Naprej"
 border:"Obroba nalepke",borderStyle:"Slog obrobe",borderNone:"Brez obrobe",borderSolid:"Polna",
 borderRounded:"Zaobljeni vogali",borderDashed:"Črtkana",borderDotted:"Pikčasta",borderDouble:"Dvojna črta",borderThick:"Debel okvir",
 thickness:"Debelina",inset:"Razdalja od roba",cornerRadius:"Polmer vogalov",
-output:"Izhod",printOrient:"Usmerjenost tiskanja",orientLand:"Ležeča stran 100×50 mm",orientRot:"Zasukana stran 50×100 mm (Zebra gonilnik pokončno)",orientRotCcw:"Zasukano v drugo smer 50×100 mm",copyZpl:"Kopiraj ZPL v odložišče",resolution:"Ločljivost PDF / PNG",bwThreshold:"Prag črno/belo",
+output:"Izhod",printOrient:"Usmerjenost tiskanja",orientLand:"Ležeča stran 100×50 mm",orientRot:"Zasukana stran 50×100 mm (Zebra gonilnik pokončno)",orientRotCcw:"Zasukano v drugo smer 50×100 mm (Zebra gonilnik pokončno, privzeto)",copyZpl:"Kopiraj ZPL v odložišče",resolution:"Ločljivost PDF / PNG",bwThreshold:"Prag črno/belo",
 pureBW:"Čisti črno-beli izhod (priporočeno za termični tisk)",calX:"Kalibracijski zamik X",calY:"Kalibracijski zamik Y",
 calHint:"Kalibracija zamakne samo natisnjeno / izvoženo nalepko, ne predogleda, tako da jo enkrat poravnate z vašimi nalepkami.",
 version:"različica",developer:"Razvijalec",
@@ -1404,7 +1404,7 @@ $("copies-plus").addEventListener("click",()=>setCopies((state.copies||1)+1));
 $("design-name").addEventListener("input",e=>{ state.name=e.target.value; commit(); });
 $("o-dpi").addEventListener("change",e=>{ state.dpi=Number(e.target.value); commit(); });
 $("o-orient").addEventListener("change",e=>{ try{ localStorage.setItem("zs_print_orient",e.target.value); }catch(err){} });
-try{ const savedOrient=localStorage.getItem("zs_print_orient"); if(savedOrient) $("o-orient").value=savedOrient; }catch(err){}
+try{ $("o-orient").value=localStorage.getItem("zs_print_orient")||"rotated-ccw"; }catch(err){ $("o-orient").value="rotated-ccw"; }
 $("o-threshold").addEventListener("input",e=>{ state.threshold=clamp(Number(e.target.value)||180,40,250); commit(); });
 $("o-bw").addEventListener("change",e=>{ state.bw=e.target.checked; commit(); });
 $("o-offsetx").addEventListener("input",e=>{ state.offsetX=clamp(Number(e.target.value)||0,-6,6); commit(); });
