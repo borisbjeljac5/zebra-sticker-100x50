@@ -659,7 +659,7 @@ calHint:"Calibration shifts only the printed / exported sticker, not the preview
 version:"version",developer:"Developer",
 fontsNote:"Built-in fonts: Noto Sans, Noto Sans Condensed, Liberation Sans (open fonts, SIL OFL).",
 offlineNote:"Single file · no installation · no internet needed.",
-tplQuick:"Quick big text",tplTitle:"Title + lines",tplWarn:"Warning header",tplName:"Name / room",
+tplPlain:"Plain full label",tplQuick:"Quick big text",tplTitle:"Title + lines",tplWarn:"Warning header",tplName:"Name / room",
 tplDate:"Date + note",tplCheck:"Checklist",tplTwo:"Two columns",tplBlank:"Blank",
 kindText:"Text",kindLine:"Line",kindRect:"Rectangle",kindEllipse:"Ellipse",
 overflow:"Text does not fit its box — it will be clipped. Make the box bigger or the text smaller.",
@@ -708,7 +708,7 @@ calHint:"Kalibracija zamakne samo natisnjeno / izvoženo nalepko, ne predogleda,
 version:"različica",developer:"Razvijalec",
 fontsNote:"Vgrajene pisave: Noto Sans, Noto Sans Condensed, Liberation Sans (odprte pisave, SIL OFL).",
 offlineNote:"Ena datoteka · brez namestitve · brez interneta.",
-tplQuick:"Hitro veliko besedilo",tplTitle:"Naslov + vrstice",tplWarn:"Opozorilna glava",tplName:"Ime / soba",
+tplPlain:"Prazna celotna nalepka",tplQuick:"Hitro veliko besedilo",tplTitle:"Naslov + vrstice",tplWarn:"Opozorilna glava",tplName:"Ime / soba",
 tplDate:"Datum + opomba",tplCheck:"Kontrolni seznam",tplTwo:"Dva stolpca",tplBlank:"Prazno",
 kindText:"Besedilo",kindLine:"Črta",kindRect:"Pravokotnik",kindEllipse:"Elipsa",
 overflow:"Besedilo ne gre v svoj okvir — odrezano bo. Povečajte okvir ali zmanjšajte besedilo.",
@@ -769,8 +769,7 @@ function defaultState(){
   return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,groups:{},
     border:{style:"none",width:0.5,inset:2,radius:2.5},
     elements:[
-      textEl({x:5,y:7,w:90,h:18,text:"Type your text here",size:32,bold:true}),
-      textEl({x:5,y:28,w:90,h:14,text:"Second line — or delete me",size:16})
+      textEl({x:0,y:0,w:100,h:50,text:"",size:28,align:"left",valign:"top",autofit:true})
     ]};
 }
 let state = defaultState();
@@ -792,6 +791,8 @@ function pruneSelection(){
 
 /* templates: [key, thumb bars, builder] */
 const TEMPLATES = [
+ ["tplPlain",[[4,3,80,26]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
+   elements:[textEl({x:0,y:0,w:100,h:50,text:"",size:28,align:"left",valign:"top",autofit:true})]})],
  ["tplQuick",[[12,10,64,12],[30,27,28,5]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
    elements:[textEl({x:5,y:8,w:90,h:34,text:"Type your text here",size:36,bold:true})]})],
  ["tplTitle",[[14,5,60,8],[10,17,68,4],[10,24,52,4]],()=>({border:{style:"none",width:0.5,inset:2,radius:0},
