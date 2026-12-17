@@ -161,6 +161,17 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .ruler-y i{position:absolute;right:0;height:1px;width:6px;background:#93a3b1}
 .ruler-y i.major{width:10px}
 .ruler-y b{position:absolute;right:11px;transform:translateY(-50%);font-weight:600}
+.el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
+.el-tools{position:absolute;display:flex;gap:4px;pointer-events:auto;transform:translate(-50%,-100%)}
+.el-tools button{width:28px;height:28px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;
+  font-size:15px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(20,30,40,.25);padding:0}
+.el-tools button:hover{background:#e6f4f2}
+.el-tools button.active{background:#0f766e;color:#fff}
+.el-handle{position:absolute;width:16px;height:16px;border-radius:4px;background:#0f766e;border:2px solid #fff;
+  box-shadow:0 1px 5px rgba(20,30,40,.4);pointer-events:auto;transform:translate(-50%,-50%);touch-action:none;padding:0}
+.el-handle.resize{cursor:nwse-resize}
+.el-handle.rotate{border-radius:50%;cursor:grab;background:#fff;color:#0f766e;font-size:11px;line-height:1}
+.el-handle:disabled,.el-tools button:disabled{opacity:.4;cursor:default}
 canvas#label{display:block;width:100%;height:auto;background:#fff;border-radius:3px;box-shadow:0 3px 14px rgba(20,30,40,.28);touch-action:none;cursor:default}
 .status{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
 .status b{color:var(--ink)}
@@ -320,6 +331,15 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <div class="ruler-x" id="ruler-x"></div>
         <div class="ruler-y" id="ruler-y"></div>
         <canvas id="label" width="1600" height="800"></canvas>
+        <div class="el-overlay" id="el-overlay" hidden>
+          <div class="el-tools" id="el-tools">
+            <button type="button" id="ov-rotate" title="Rotate 90°">⟳</button>
+            <button type="button" id="ov-lock" title="Lock position">🔓</button>
+            <button type="button" id="ov-delete" title="Delete">🗑</button>
+          </div>
+          <button type="button" class="el-handle rotate" id="ov-rotate-handle" title="Drag to rotate">⟳</button>
+          <button type="button" class="el-handle resize" id="ov-resize" title="Drag to resize"></button>
+        </div>
       </div>
     </div>
     <div class="status">
@@ -723,9 +743,9 @@ function buildFontPicker(){
 function textEl(o){ return Object.assign({id:nextId(),type:"text",x:5,y:5,w:90,h:16,text:"Text",
   font:"Noto Sans",size:24,bold:false,italic:false,underline:false,strike:false,align:"center",
   valign:"middle",lineHeight:1.12,letterSpacing:0,uppercase:false,invert:false,autofit:true,
-  rotation:0,hidden:false},o||{}); }
+  rotation:0,hidden:false,locked:false},o||{}); }
 function shapeEl(type,o){ return Object.assign({id:nextId(),type:type,x:10,y:22,w:80,h:type==="line"?2:16,
-  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false},o||{}); }
+  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false,locked:false},o||{}); }
 function defaultState(){
   return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,
     border:{style:"rounded",width:0.5,inset:2,radius:2.5},
@@ -978,11 +998,12 @@ function drawLabel(ctx,px,opts){
     const el=sel();
     if(el && !el.hidden){
       ctx.save();
-      ctx.strokeStyle="#0f766e"; ctx.lineWidth=2; ctx.setLineDash([]);
+      if(el.rotation){
+        const cx=(el.x+el.w/2)*px, cy=(el.y+el.h/2)*px;
+        ctx.translate(cx,cy); ctx.rotate(el.rotation*Math.PI/180); ctx.translate(-cx,-cy);
+      }
+      ctx.strokeStyle=el.locked?"#b45309":"#0f766e"; ctx.lineWidth=2; ctx.setLineDash(el.locked?[6,4]:[]);
       ctx.strokeRect(el.x*px,el.y*px,el.w*px,el.h*px);
-      ctx.fillStyle="#0f766e";
-      const hs=Math.max(9,1.8*px);
-      ctx.fillRect((el.x+el.w)*px-hs/2,(el.y+el.h)*px-hs/2,hs,hs);
       ctx.restore();
     }
   }
@@ -1000,6 +1021,7 @@ function drawPreview(){
   canvas.width=Math.round(cssW*dpr);
   canvas.height=Math.round(cssW/2*dpr);
   drawLabel(pctx,canvas.width/LABEL_W,{guides:true});
+  positionOverlay();
   updateStatus();
 }
 function buildRulers(){
@@ -1131,7 +1153,11 @@ function syncProps(){
   }
   $("p-x").value=round1(el.x); $("p-y").value=round1(el.y);
   $("p-w").value=round1(el.w); $("p-h").value=round1(el.h);
-  $("p-rotation").value=String(el.rotation||0);
+  const rotSel=$("p-rotation"), rotVal=String(Math.round(el.rotation||0));
+  if(![...rotSel.options].some(o=>o.value===rotVal)){
+    const o=document.createElement("option"); o.value=rotVal; o.textContent=rotVal+"°"; rotSel.appendChild(o);
+  }
+  rotSel.value=rotVal;
 }
 function syncGlobal(){
   $("design-name").value=state.name||"";
@@ -1184,7 +1210,7 @@ $("p-fill").addEventListener("change",e=>{ const el=sel(); if(el){ el.fill=e.tar
 for(const [id,key,min] of [["p-x","x",-20],["p-y","y",-20],["p-w","w",2],["p-h","h",2]]){
   $(id).addEventListener("input",e=>{ const el=sel(); if(el){ el[key]=Math.max(min,Number(e.target.value)||0); changed(); } });
 }
-$("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el){ el.rotation=Number(e.target.value); changed(); } });
+$("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el&&!el.locked){ el.rotation=Number(e.target.value); changed(); } });
 $("centre-h").addEventListener("click",()=>{ const el=sel(); if(el){ el.x=round1((LABEL_W-el.w)/2); syncProps(); changed(); } });
 $("centre-v").addEventListener("click",()=>{ const el=sel(); if(el){ el.y=round1((LABEL_H-el.h)/2); syncProps(); changed(); } });
 $("dup-el").addEventListener("click",()=>{
@@ -1272,19 +1298,26 @@ function canvasPos(ev){
   const r=canvas.getBoundingClientRect();
   return {x:(ev.clientX-r.left)/r.width*LABEL_W, y:(ev.clientY-r.top)/r.height*LABEL_H};
 }
+function localPoint(el,p){
+  const cx=el.x+el.w/2, cy=el.y+el.h/2, a=-(el.rotation||0)*Math.PI/180;
+  const dx=p.x-cx, dy=p.y-cy;
+  return {x:cx+dx*Math.cos(a)-dy*Math.sin(a), y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
+}
+function pointInEl(el,p){
+  const q=localPoint(el,p);
+  return q.x>=el.x&&q.x<=el.x+el.w&&q.y>=el.y&&q.y<=el.y+el.h;
+}
 canvas.addEventListener("pointerdown",ev=>{
   const p=canvasPos(ev);
-  const cur=sel();
-  if(cur && Math.abs(p.x-(cur.x+cur.w))<2.2 && Math.abs(p.y-(cur.y+cur.h))<2.2){
-    drag={mode:"resize",el:cur}; canvas.setPointerCapture(ev.pointerId); return;
-  }
   for(let i=state.elements.length-1;i>=0;i--){
     const el=state.elements[i]; if(el.hidden) continue;
-    if(p.x>=el.x&&p.x<=el.x+el.w&&p.y>=el.y&&p.y<=el.y+el.h){
+    if(pointInEl(el,p)){
       selectedId=el.id; renderElList(); syncProps(); drawPreview();
-      drag={mode:"move",el:el,dx:p.x-el.x,dy:p.y-el.y,moved:false};
-      canvas.setPointerCapture(ev.pointerId);
-      canvas.style.cursor="grabbing";
+      if(!el.locked){
+        drag={mode:"move",el:el,dx:p.x-el.x,dy:p.y-el.y,moved:false};
+        canvas.setPointerCapture(ev.pointerId);
+        canvas.style.cursor="grabbing";
+      }
       return;
     }
   }
@@ -1298,9 +1331,16 @@ canvas.addEventListener("pointermove",ev=>{
     el.x=clamp(snap(p.x-drag.dx),-el.w+4,LABEL_W-4);
     el.y=clamp(snap(p.y-drag.dy),-el.h+4,LABEL_H-4);
     drag.moved=true;
-  }else{
-    el.w=clamp(snap(p.x-el.x),4,LABEL_W-el.x+10);
-    el.h=clamp(snap(p.y-el.y),3,LABEL_H-el.y+10);
+  }else if(drag.mode==="resize"){
+    const q=localPoint(el,p);
+    el.w=clamp(snap(q.x-el.x),4,LABEL_W+10);
+    el.h=clamp(snap(q.y-el.y),3,LABEL_H+10);
+    drag.moved=true;
+  }else if(drag.mode==="rotate"){
+    const cx=el.x+el.w/2, cy=el.y+el.h/2;
+    let deg=Math.atan2(p.y-cy,p.x-cx)*180/Math.PI+90;
+    deg=ev.altKey?Math.round(deg):Math.round(deg/15)*15;
+    el.rotation=((deg%360)+360)%360;
     drag.moved=true;
   }
   syncProps(); drawPreview();
@@ -1315,6 +1355,65 @@ canvas.addEventListener("dblclick",()=>{
   const el=sel();
   if(el&&el.type==="text"){ const ta=$("p-text"); ta.focus(); ta.select(); }
 });
+
+/* ---------------- on-canvas element tools ---------------- */
+function elCorner(el,fx,fy){
+  const cx=el.x+el.w/2, cy=el.y+el.h/2, a=(el.rotation||0)*Math.PI/180;
+  const dx=(fx-0.5)*el.w, dy=(fy-0.5)*el.h;
+  return {x:cx+dx*Math.cos(a)-dy*Math.sin(a), y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
+}
+function positionOverlay(){
+  const ov=$("el-overlay"), el=sel();
+  if(!el||el.hidden){ ov.hidden=true; return; }
+  ov.hidden=false;
+  const pct=p=>({left:(p.x/LABEL_W*100)+"%",top:(p.y/LABEL_H*100)+"%"});
+  const topMid=elCorner(el,0.5,0), br=elCorner(el,1,1);
+  const tools=$("el-tools");
+  const tx=clamp(topMid.x,14,LABEL_W-14), ty=Math.max(topMid.y,9);
+  Object.assign(tools.style,pct({x:tx,y:ty}));
+  tools.style.marginTop="-6px";
+  const rh=$("ov-rotate-handle");
+  const a=(el.rotation||0)*Math.PI/180;
+  const rp={x:topMid.x+Math.sin(a)*7, y:topMid.y-Math.cos(a)*7};
+  Object.assign(rh.style,pct({x:clamp(rp.x,2,LABEL_W-2),y:clamp(rp.y,2,LABEL_H-2)}));
+  Object.assign($("ov-resize").style,pct({x:clamp(br.x,1,LABEL_W-1),y:clamp(br.y,1,LABEL_H-1)}));
+  const lockBtn=$("ov-lock");
+  lockBtn.textContent=el.locked?"🔒":"🔓";
+  lockBtn.classList.toggle("active",!!el.locked);
+  lockBtn.title=el.locked?"Unlock position":"Lock position";
+  $("ov-rotate").disabled=!!el.locked;
+  rh.disabled=!!el.locked;
+  $("ov-resize").disabled=!!el.locked;
+}
+$("ov-delete").addEventListener("click",()=>{ if(sel()) $("del-el").click(); });
+$("ov-lock").addEventListener("click",()=>{
+  const el=sel(); if(!el) return;
+  el.locked=!el.locked; commit(true); syncProps(); drawPreview();
+  toast(el.locked?"Position locked":"Position unlocked");
+});
+$("ov-rotate").addEventListener("click",()=>{
+  const el=sel(); if(!el||el.locked) return;
+  el.rotation=((Math.round((el.rotation||0)/90)+1)%4)*90;
+  commit(true); syncProps(); drawPreview();
+});
+for(const [id,mode] of [["ov-resize","resize"],["ov-rotate-handle","rotate"]]){
+  $(id).addEventListener("pointerdown",ev=>{
+    const el=sel(); if(!el||el.locked) return;
+    ev.preventDefault(); ev.stopPropagation();
+    drag={mode:mode,el:el,moved:false};
+    const move=e2=>{
+      if(!drag) return;
+      canvas.dispatchEvent(new PointerEvent("pointermove",e2));
+    };
+    const up=()=>{
+      window.removeEventListener("pointermove",move);
+      window.removeEventListener("pointerup",up);
+      endDrag();
+    };
+    window.addEventListener("pointermove",move);
+    window.addEventListener("pointerup",up);
+  });
+}
 
 /* ---------------- keyboard ---------------- */
 document.addEventListener("keydown",ev=>{
@@ -1336,6 +1435,7 @@ document.addEventListener("keydown",ev=>{
     return;
   }
   const el=sel(); if(!el) return;
+  if(el.locked && ev.key.startsWith("Arrow")) return;
   const step=ev.shiftKey?0.1:0.5;
   if(ev.key==="ArrowLeft"){ el.x=round1(el.x-step); }
   else if(ev.key==="ArrowRight"){ el.x=round1(el.x+step); }
