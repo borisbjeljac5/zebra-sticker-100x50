@@ -52,7 +52,14 @@ header.top .sub{font-size:12px;color:#b9d2cf;white-space:nowrap}
 .btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
 .btn:disabled{opacity:.45;cursor:default}
 .copies{display:flex;align-items:center;gap:6px;color:#e6f0ef;font-weight:600}
-.copies input{width:58px;padding:6px 8px;border-radius:8px;border:1px solid #3d5a5e;background:#0f2225;color:#fff;text-align:center}
+.stepper{display:inline-flex;align-items:stretch;border:1px solid #3d5a5e;border-radius:9px;overflow:hidden;background:#fff}
+.stepper button{width:30px;border:none;background:#e6f0ef;color:#132a2e;font-size:17px;font-weight:700;cursor:pointer;line-height:1;padding:0}
+.stepper button:hover{background:#cfe3e0}
+.stepper button:active{background:#b9d2cf}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper input{width:46px;padding:6px 2px;border:none;background:#fff;color:#17202a;text-align:center;font-weight:700;font-size:15px;-moz-appearance:textfield;appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stepper input:focus{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* ---------- layout ---------- */
 main{display:grid;grid-template-columns:250px minmax(0,1fr) 320px;gap:14px;padding:14px;max-width:1720px;margin:0 auto;align-items:start}
@@ -231,9 +238,13 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     <button class="btn ghost-dark" id="lang-btn" type="button">SL</button>
     <button class="btn ghost-dark" id="undo-btn" type="button" title="Ctrl+Z">↩ <span data-t="undo">Undo</span></button>
     <button class="btn ghost-dark" id="redo-btn" type="button" title="Ctrl+Y">↪ <span data-t="redo">Redo</span></button>
-    <label class="copies"><span data-t="copies">Copies</span>
-      <input id="copies" type="number" min="1" max="999" step="1" value="1">
-    </label>
+    <div class="copies"><span data-t="copies">Copies</span>
+      <span class="stepper">
+        <button id="copies-minus" type="button" aria-label="Fewer copies">−</button>
+        <input id="copies" type="text" inputmode="numeric" pattern="[0-9]*" value="1" aria-label="Copies">
+        <button id="copies-plus" type="button" aria-label="More copies">+</button>
+      </span>
+    </div>
     <button class="btn" id="pdf-btn" type="button">⬇ PDF</button>
     <button class="btn primary" id="print-btn" type="button">🖨 <span data-t="print">Print</span></button>
   </div>
@@ -1108,6 +1119,8 @@ function syncProps(){
 function syncGlobal(){
   $("design-name").value=state.name||"";
   $("copies").value=state.copies||1;
+  $("copies-minus").disabled=(state.copies||1)<=1;
+  $("copies-plus").disabled=(state.copies||1)>=999;
   $("b-style").value=state.border.style;
   $("b-width").value=state.border.width;
   $("b-inset").value=state.border.inset;
@@ -1208,7 +1221,18 @@ $("b-style").addEventListener("change",e=>{ state.border.style=e.target.value; c
 $("b-width").addEventListener("input",e=>{ state.border.width=clamp(Number(e.target.value)||0.5,0.1,4); changed(); });
 $("b-inset").addEventListener("input",e=>{ state.border.inset=clamp(Number(e.target.value)||0,0,10); changed(); });
 $("b-radius").addEventListener("input",e=>{ state.border.radius=clamp(Number(e.target.value)||0,0,12); changed(); });
-$("copies").addEventListener("input",e=>{ state.copies=clamp(Math.round(Number(e.target.value)||1),1,999); commit(); });
+function setCopies(n,updateField=true){
+  state.copies=clamp(Math.round(Number(n)||1),1,999);
+  if(updateField) $("copies").value=state.copies;
+  $("copies-minus").disabled=state.copies<=1;
+  $("copies-plus").disabled=state.copies>=999;
+  commit();
+}
+$("copies").addEventListener("input",e=>{ setCopies(e.target.value,false); });
+$("copies").addEventListener("change",e=>{ setCopies(e.target.value); });
+$("copies").addEventListener("blur",e=>{ setCopies(e.target.value); });
+$("copies-minus").addEventListener("click",()=>setCopies((state.copies||1)-1));
+$("copies-plus").addEventListener("click",()=>setCopies((state.copies||1)+1));
 $("design-name").addEventListener("input",e=>{ state.name=e.target.value; commit(); });
 $("o-dpi").addEventListener("change",e=>{ state.dpi=Number(e.target.value); commit(); });
 $("o-threshold").addEventListener("input",e=>{ state.threshold=clamp(Number(e.target.value)||180,40,250); commit(); });
