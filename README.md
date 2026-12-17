@@ -4,7 +4,7 @@ A portable, single-file sticker designer for **100 mm × 50 mm** labels on a
 **Zebra ZD220** (203 dpi). Built as a quicker alternative to gLabels for the
 common case: type custom text, format it, print it — or export an exact-size PDF.
 
-**Version 0.1** · Developer: Boris Bjeljac · borisbjeljac5@gmail.com
+**Version 0.2** · Developer: Boris Bjeljac · borisbjeljac5@gmail.com
 
 ## Use it (no installation)
 
@@ -64,6 +64,16 @@ or open it from GitHub Pages.
     thermal printing) and X/Y calibration offset.
 - **Saved designs**: autosave on the computer, named designs, and
   export/import of design files (JSON) to carry between PCs.
+- **Movable, groupable blocks**: every section except the pinned Text box —
+  Templates, Elements, Saved designs, Font & size, Style & alignment,
+  Position & size, Sticker border and Output — can be dragged by its ⠿
+  handle between the left column, the right column and the area under the
+  label preview, and reordered. Dropping a block onto the centre of
+  another (or using its ⊞ button) groups them into one named block that
+  moves, collapses and ungroups (⊟) as a unit; dragging a block out of a
+  group separates it again. Blocks collapse individually, Alt+arrow keys
+  move a focused block, the arrangement is remembered on the computer,
+  and Reset layout restores the original.
 - **English / Slovenian** interface toggle (EN/SL button), and an **About**
   button showing the version, developer and contact email.
 - Undo/redo, mm rulers, 5 mm grid and a 3 mm safe-margin guide

@@ -91,6 +91,51 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 .icon-btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark);font-weight:700}
 .add-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
+
+/* movable, groupable blocks */
+.layout-bar{max-width:1720px;margin:12px auto 0;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.layout-bar .btn{margin-left:auto}
+main{padding-top:10px}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.drop-zone{display:flex;flex-direction:column;gap:14px;min-height:8px;border-radius:var(--radius)}
+.under-zone{min-height:0}
+.module{padding:12px 14px}
+.module-head{display:flex;align-items:center;gap:7px;margin:-2px 0 10px}
+.module-head h2{margin:0;flex:1;min-width:0}
+.module.collapsed .module-body,.module-group.collapsed .group-body{display:none}
+.module.collapsed .module-head,.module-group.collapsed .group-head{margin-bottom:0}
+.drag-handle{border:none;background:transparent;color:var(--muted);font-size:16px;line-height:1;
+  padding:3px 5px;border-radius:6px;cursor:grab;touch-action:none;flex:none}
+.drag-handle:hover{background:var(--accent-soft);color:var(--accent-dark)}
+.drag-handle:active{cursor:grabbing}
+.pin{flex:none;font-size:13px}
+.mini-btn{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:6px;
+  width:26px;height:26px;font-size:14px;line-height:1;flex:none;padding:0}
+.mini-btn:hover{border-color:var(--line);background:#f6f8fa;color:var(--ink)}
+.module.disabled .module-body{opacity:.45}
+.module.pick-source{outline:2px solid var(--accent);outline-offset:2px}
+body.picking-group .module:not(.pick-source) .module-head{cursor:pointer}
+.module.group-target{outline:3px dashed var(--accent);outline-offset:3px;background:var(--accent-soft)}
+.module-group{padding:0;overflow:hidden;border-color:#b9d6d2}
+.group-head{background:var(--accent-soft);padding:9px 12px;margin:0;border-bottom:1px solid #cfe6e2}
+.module-group.collapsed .group-head{border-bottom:none}
+.group-name{flex:1;min-width:0;border:1px solid transparent;background:transparent;font-weight:700;
+  font-size:13px;padding:4px 7px;border-radius:7px;color:var(--accent-dark)}
+.group-name:hover,.group-name:focus{border-color:#b9d6d2;background:#fff}
+.group-body{display:flex;flex-direction:column}
+.group-body>.module{box-shadow:none;border:none;border-radius:0;border-top:1px solid var(--line)}
+.group-body>.module:first-child{border-top:none}
+.dragging-item{position:fixed!important;z-index:80;pointer-events:none;margin:0;
+  box-shadow:0 16px 44px rgba(15,35,40,.35);opacity:.97}
+.drop-placeholder{border:2px dashed var(--accent);border-radius:var(--radius);
+  background:rgba(15,118,110,.07);flex:none}
+body.dragging-module .drop-zone{outline:2px dashed #a9c6c2;outline-offset:4px}
+body.dragging-module .under-zone{min-height:64px}
+body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
+  display:flex;align-items:center;justify-content:center;min-height:60px;
+  color:var(--accent-dark);font-weight:700;font-size:13px}
+@media (max-width:960px){ #col-centre{order:-1} }
+
 /* ---------- stage ---------- */
 .stage-panel{padding:14px 16px 16px}
 .stage-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
@@ -156,7 +201,6 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 }
 @media (max-width:960px){
   main{grid-template-columns:1fr}
-  .stage-panel{order:-1}
   header.top h1{white-space:normal}
 }
 
@@ -194,14 +238,24 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   </div>
 </header>
 
-<main>
-  <!-- left: templates, elements, saved -->
-  <section class="panel" aria-label="Templates and elements">
-    <h2 data-t="templates">Templates</h2>
-    <div class="tpl-grid" id="templates"></div>
+<div class="layout-bar">
+  <span data-t="layoutHint">Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.</span>
+  <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
+</div>
 
-    <h2 data-t="elements">Elements</h2>
-    <div class="el-list" id="el-list"></div>
+<main>
+  <div class="col drop-zone" id="zone-left" data-drop-label="Drop here">
+    <section class="panel module" id="mod-templates" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="templates">Templates</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
+<div class="tpl-grid" id="templates"></div>
+
+          </div>
+    </section>
+    <section class="panel module" id="mod-elements" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="elements">Elements</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
+<div class="el-list" id="el-list"></div>
     <div class="add-grid" style="margin-top:8px">
       <button class="btn small" id="add-text" type="button">＋ <span data-t="addText">Text</span></button>
       <button class="btn small" id="add-line" type="button">＋ <span data-t="addLine">Line</span></button>
@@ -210,8 +264,12 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </div>
     <p class="hint" data-t="dragHint">Drag elements on the sticker to move them. Drag the corner square to resize. Arrow keys nudge the selected element.</p>
 
-    <h2 data-t="savedDesigns">Saved designs</h2>
-    <div class="stack">
+          </div>
+    </section>
+    <section class="panel module" id="mod-saved" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="savedDesigns">Saved designs</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
+<div class="stack">
       <label class="field"><span data-t="designName">Design name</span>
         <input type="text" id="design-name" value="Untitled sticker">
       </label>
@@ -227,9 +285,11 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <button class="btn small" id="delete-preset" type="button">🗑 <span data-t="deleteSaved">Delete saved design</span></button>
       <p class="hint" data-t="autosaveHint">Your current design is kept automatically on this computer, even after closing the file.</p>
     </div>
-  </section>
+      </div>
+    </section>
+  </div>
 
-  <!-- centre: preview -->
+  <div class="col" id="col-centre">
   <section class="panel stage-panel" aria-label="Sticker preview">
     <div class="stage-head">
       <div class="dims">100 × 50 mm <span>· Zebra ZD220 · 203 dpi</span></div>
@@ -268,19 +328,29 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </details>
   </section>
 
-  <!-- right: properties -->
-  <section class="panel" aria-label="Properties">
-    <h2 data-t="textAndFormat">Text &amp; formatting</h2>
-    <div id="text-props" class="stack">
-      <label class="field"><span data-t="text">Text</span>
-        <textarea id="p-text" rows="3" spellcheck="false"></textarea>
-      </label>
+    <div class="drop-zone under-zone" id="zone-under" data-drop-label="Drop here"></div>
+  </div>
+
+  <div class="col" id="col-right">
+    <section class="panel module" id="mod-text" data-module>
+      <div class="module-head"><span class="pin" title="Pinned">📌</span><h2 data-t="text">Text</h2></div>
+      <div class="module-body">
+    <div class="stack">
+      <textarea id="p-text" rows="3" spellcheck="false" aria-label="Text"></textarea>
       <div class="symbols" id="symbols" aria-label="Insert symbol"></div>
       <div class="row">
         <button class="btn small" type="button" data-var="{date}">📅 {date}</button>
         <button class="btn small" type="button" data-var="{time}">🕐 {time}</button>
         <button class="btn small" type="button" data-var="{datetime}">📅🕐 {datetime}</button>
       </div>
+    </div>
+      </div>
+    </section>
+    <div class="drop-zone" id="zone-right" data-drop-label="Drop here">
+    <section class="panel module" id="mod-font" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="fontAndSize">Font &amp; size</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
+    <div class="stack">
       <label class="field"><span data-t="font">Font</span>
         <select id="p-font"></select>
       </label>
@@ -296,6 +366,13 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
           <button class="btn" id="fit-btn" type="button" data-t="fit">Fit box</button>
         </label>
       </div>
+    </div>
+      </div>
+    </section>
+    <section class="panel module" id="mod-style" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="styleAlign">Style &amp; alignment</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
+    <div id="text-style-props" class="stack">
       <div class="row" style="justify-content:space-between">
         <div class="fmt-row">
           <button class="icon-btn" id="p-bold" type="button" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -330,7 +407,6 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         </label>
       </div>
     </div>
-
     <div id="shape-props" class="stack" hidden>
       <div class="grid2">
         <label class="field"><span><span data-t="stroke">Line thickness</span> (mm)</span>
@@ -347,7 +423,11 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <label class="check"><input type="checkbox" id="p-fill"> <span data-t="filledBlack">Filled black</span></label>
     </div>
 
-    <h2 data-t="positionSize">Position &amp; size (mm)</h2>
+      </div>
+    </section>
+    <section class="panel module" id="mod-position" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="positionSize">Position &amp; size (mm)</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
     <div class="grid4">
       <label class="field"><span>X</span><input type="number" id="p-x" step="0.5"></label>
       <label class="field"><span>Y</span><input type="number" id="p-y" step="0.5"></label>
@@ -371,8 +451,11 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <button class="btn small grow" id="del-el" type="button">🗑 <span data-t="delete">Delete</span></button>
     </div>
 
-    <hr class="sep">
-    <h2 data-t="border">Sticker border</h2>
+      </div>
+    </section>
+    <section class="panel module" id="mod-border" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="border">Sticker border</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
     <div class="stack">
       <label class="field"><span data-t="borderStyle">Border style</span>
         <select id="b-style">
@@ -398,8 +481,11 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </label>
     </div>
 
-    <hr class="sep">
-    <h2 data-t="output">Output</h2>
+      </div>
+    </section>
+    <section class="panel module" id="mod-output" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="output">Output</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
     <div class="stack">
       <div class="grid2">
         <button class="btn" id="print-btn2" type="button">🖨 <span data-t="print">Print</span></button>
@@ -430,7 +516,10 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </div>
       <p class="hint" data-t="calHint">Calibration shifts only the printed / exported sticker, not the preview, so you can line it up with your label stock once.</p>
     </div>
-  </section>
+      </div>
+    </section>
+    </div>
+  </div>
 </main>
 
 <footer>
@@ -477,7 +566,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
    One drawing routine feeds preview, print, PDF, PNG and ZPL,
    so what you see is exactly what prints.
    ============================================================ */
-const APP_VERSION = "0.1";
+const APP_VERSION = "0.2";
 const LABEL_W = 100, LABEL_H = 50;
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
@@ -529,6 +618,12 @@ printHint:"Choose the Zebra ZD220, 100 × 50 mm, scale 100 %, margins None.",
 untitled:"Untitled sticker",about:"About",contact:"Contact",close:"Close",
 emailDeveloper:"Email the developer",
 aboutDesc:"Portable sticker designer for 100 × 50 mm labels on a Zebra ZD220. Type custom text, format it, print it directly or export an exact-size PDF. Works offline from a USB drive, with no installation.",
+layoutHint:"Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.",
+resetLayout:"Reset layout",layoutReset:"Layout reset to the original arrangement.",
+fontAndSize:"Font & size",styleAlign:"Style & alignment",block:"Block",ungroup:"Ungroup",
+dragBlock:"Drag to move this block",collapse:"Collapse / expand",
+grouped:"Blocks grouped. Drag the block header to move them together, ⊟ ungroups.",
+pickGroup:"Now click the header of another block to group them together. Esc cancels.",
 aboutInquiries:"For inquiries or questions about this software, contact the developer by email."},
 sl:{subtitle:"Hitre nalepke z besedilom za Zebra ZD220 · deluje brez interneta",undo:"Razveljavi",redo:"Uveljavi",copies:"Kopije",print:"Natisni",
 templates:"Predloge",elements:"Elementi",addText:"Besedilo",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
@@ -572,6 +667,12 @@ printHint:"Izberite Zebra ZD220, 100 × 50 mm, merilo 100 %, robovi Brez.",
 untitled:"Nalepka brez imena",about:"O aplikaciji",contact:"Stik",close:"Zapri",
 emailDeveloper:"Pošlji e-pošto razvijalcu",
 aboutDesc:"Prenosni oblikovalnik nalepk 100 × 50 mm za tiskalnik Zebra ZD220. Vpišite svoje besedilo, ga oblikujte, natisnite neposredno ali izvozite PDF v natanko pravi velikosti. Deluje brez interneta z USB-ključa, brez namestitve.",
+layoutHint:"Z ⠿ premikate bloke med stolpci ali pod predogled. Blok spustite na sredino drugega, da ju združite v en blok.",
+resetLayout:"Ponastavi postavitev",layoutReset:"Postavitev je ponastavljena na izvirno razporeditev.",
+fontAndSize:"Pisava in velikost",styleAlign:"Slog in poravnava",block:"Blok",ungroup:"Razdruži",
+dragBlock:"Povlecite za premik bloka",collapse:"Strni / razširi",
+grouped:"Bloka sta združena. Z glavo bloka ju premikate skupaj, ⊟ ju razdruži.",
+pickGroup:"Zdaj kliknite glavo drugega bloka, da ju združite. Esc prekliče.",
 aboutInquiries:"Za vprašanja o tej programski opremi se obrnite na razvijalca po e-pošti."}
 };
 let lang = "en"; try{ lang = localStorage.getItem("zs_lang") || "en"; }catch(e){}
@@ -580,6 +681,8 @@ function applyLang(){
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el=>{ el.textContent = t(el.dataset.t); });
   $("lang-btn").textContent = lang==="en" ? "SL" : "EN";
+  document.querySelectorAll(".drop-zone").forEach(z=>
+    z.dataset.dropLabel = lang==="sl" ? "Spusti tukaj" : "Drop here");
   buildTemplates(); renderElList(); syncProps(); drawPreview();
 }
 
@@ -969,8 +1072,12 @@ $("redo-btn").addEventListener("click",()=>{
 function syncProps(){
   const el=sel();
   const isText=!!el&&el.type==="text";
-  $("text-props").hidden=!isText;
+  $("text-style-props").hidden=!isText;
   $("shape-props").hidden=!el||isText;
+  $("mod-text").classList.toggle("disabled",!isText);
+  $("mod-font").classList.toggle("disabled",!isText);
+  ["p-text","p-font","p-size","p-size-range","fit-btn"].forEach(id=>{ $(id).disabled=!isText; });
+  document.querySelectorAll("#symbols button,[data-var]").forEach(b=>b.disabled=!isText);
   document.querySelectorAll("#p-x,#p-y,#p-w,#p-h,#p-rotation,#dup-el,#del-el,#up-el,#down-el,#centre-h,#centre-v")
     .forEach(n=>n.disabled=!el);
   if(!el) return;
@@ -1403,6 +1510,307 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),3400);
 }
 
+
+/* ---------------- movable, groupable interface blocks ----------------
+   Every section except the pinned Text box is a block. Blocks can be
+   dragged between the left column, the right column and the area under
+   the label preview, reordered, dropped onto the centre of another
+   block to group them into one block, collapsed, and ungrouped.
+   The arrangement is remembered on this computer. */
+const LAYOUT_ZONES = ["zone-left","zone-under","zone-right"];
+const DEFAULT_LAYOUT = {
+  "zone-left":["mod-templates","mod-elements","mod-saved"],
+  "zone-under":[],
+  "zone-right":["mod-font","mod-style","mod-position","mod-border","mod-output"]
+};
+let groupPickFrom = null;
+
+function moduleTitle(mod){
+  const h=mod.querySelector(":scope > .module-head h2");
+  return h?h.textContent.trim():mod.id;
+}
+function makeGroup(modules,name,collapsed){
+  const g=document.createElement("div");
+  g.className="panel module-group"+(collapsed?" collapsed":"");
+  g.innerHTML=
+    '<div class="module-head group-head">'+
+      '<button type="button" class="drag-handle" title="'+t("dragBlock")+'" aria-label="'+t("dragBlock")+'">⠿</button>'+
+      '<input type="text" class="group-name" value="" aria-label="'+t("block")+'">'+
+      '<button type="button" class="mini-btn ungroup-btn" title="'+t("ungroup")+'">⊟</button>'+
+      '<button type="button" class="mini-btn collapse-btn" title="'+t("collapse")+'">'+(collapsed?"▸":"▾")+'</button>'+
+    '</div><div class="group-body"></div>';
+  g.querySelector(".group-name").value=name||(t("block")+": "+modules.map(moduleTitle).join(" + "));
+  const body=g.querySelector(".group-body");
+  modules.forEach(m=>body.appendChild(m));
+  return g;
+}
+function cleanupGroups(){
+  document.querySelectorAll(".module-group").forEach(g=>{
+    const mods=[...g.querySelectorAll(":scope > .group-body > .module")];
+    if(mods.length===0) g.remove();
+    else if(mods.length===1) g.replaceWith(mods[0]);
+  });
+}
+function serializeLayout(){
+  const zones={};
+  for(const zid of LAYOUT_ZONES){
+    zones[zid]=[...$(zid).children].map(item=>{
+      if(item.classList.contains("module-group")){
+        return {group:[...item.querySelectorAll(":scope > .group-body > .module")].map(m=>m.id),
+                name:item.querySelector(".group-name").value,
+                collapsed:item.classList.contains("collapsed")};
+      }
+      return item.id;
+    }).filter(Boolean);
+  }
+  const collapsed=[...document.querySelectorAll(".module.collapsed")].map(m=>m.id);
+  return {v:2,zones:zones,collapsed:collapsed};
+}
+function saveLayout(){
+  try{ localStorage.setItem("zs_layout",JSON.stringify(serializeLayout())); }catch(e){}
+}
+function applyLayout(layout){
+  /* detach every block, dissolving groups, then rebuild the arrangement */
+  const modules={};
+  document.querySelectorAll(".module[data-module]").forEach(m=>{ modules[m.id]=m; });
+  document.querySelectorAll(".module-group").forEach(g=>g.remove());
+  const placed=new Set();
+  const zones=(layout&&layout.zones)||DEFAULT_LAYOUT;
+  for(const zid of LAYOUT_ZONES){
+    const zone=$(zid); zone.innerHTML="";
+    for(const item of (zones[zid]||[])){
+      if(typeof item==="string" && modules[item] && !placed.has(item)){
+        zone.appendChild(modules[item]); placed.add(item);
+      }else if(item && Array.isArray(item.group)){
+        const mods=item.group.filter(id=>modules[id]&&!placed.has(id)).map(id=>modules[id]);
+        mods.forEach(m=>placed.add(m.id));
+        if(mods.length===1) zone.appendChild(mods[0]);
+        else if(mods.length>1) zone.appendChild(makeGroup(mods,item.name,item.collapsed));
+      }
+    }
+  }
+  /* anything not mentioned goes back to its default zone */
+  for(const zid of LAYOUT_ZONES){
+    for(const id of DEFAULT_LAYOUT[zid]){
+      if(!placed.has(id)){ $(zid).appendChild(modules[id]); placed.add(id); }
+    }
+  }
+  const collapsed=new Set((layout&&layout.collapsed)||[]);
+  document.querySelectorAll(".module[data-module]").forEach(m=>{
+    m.classList.toggle("collapsed",collapsed.has(m.id));
+    const btn=m.querySelector(":scope > .module-head .collapse-btn");
+    if(btn) btn.textContent=m.classList.contains("collapsed")?"▸":"▾";
+  });
+}
+function loadLayout(){
+  try{
+    const raw=localStorage.getItem("zs_layout");
+    if(raw) applyLayout(JSON.parse(raw));
+  }catch(e){}
+}
+function groupModules(a,b){
+  if(!a||!b||a===b) return;
+  const bGroup=b.closest(".module-group");
+  if(bGroup){
+    if(a.closest(".module-group")===bGroup) return;
+    b.after(a);
+  }else{
+    const g=makeGroup([],"",false);
+    b.replaceWith(g);
+    g.querySelector(".group-body").append(b,a);
+    const nameEl=g.querySelector(".group-name");
+    nameEl.value=t("block")+": "+moduleTitle(b)+" + "+moduleTitle(a);
+  }
+  cleanupGroups(); saveLayout(); drawPreview();
+  toast(t("grouped"));
+}
+function setGroupPick(mod){
+  document.querySelectorAll(".module.pick-source").forEach(m=>m.classList.remove("pick-source"));
+  groupPickFrom=mod;
+  document.body.classList.toggle("picking-group",!!mod);
+  if(mod){ mod.classList.add("pick-source"); toast(t("pickGroup")); }
+}
+
+/* drag blocks by their ⠿ handle (mouse and touch) */
+(function(){
+  let drag=null;
+  const placeholder=document.createElement("div");
+  placeholder.className="drop-placeholder";
+
+  function clearGroupTarget(){
+    document.querySelectorAll(".module.group-target").forEach(m=>m.classList.remove("group-target"));
+  }
+  function onMove(ev){
+    if(!drag) return;
+    const dx=ev.clientX-drag.startX, dy=ev.clientY-drag.startY;
+    if(!drag.active){
+      if(Math.hypot(dx,dy)<6) return;
+      drag.active=true;
+      const r=drag.item.getBoundingClientRect();
+      drag.width=r.width;
+      placeholder.style.height=r.height+"px";
+      drag.item.after(placeholder);
+      drag.item.classList.add("dragging-item");
+      drag.item.style.width=r.width+"px";
+      document.body.classList.add("dragging-module");
+    }
+    drag.item.style.left=(ev.clientX-drag.offsetX)+"px";
+    drag.item.style.top=(ev.clientY-drag.offsetY)+"px";
+    if(ev.clientY<56) window.scrollBy(0,-14);
+    else if(ev.clientY>window.innerHeight-56) window.scrollBy(0,14);
+
+    drag.groupTarget=null; clearGroupTarget();
+    const under=document.elementFromPoint(ev.clientX,ev.clientY);
+    if(!under) return;
+    const zone=under.closest(".drop-zone");
+    if(!zone) return;
+    const targetModule=under.closest(".module[data-module]");
+    const targetGroup=under.closest(".module-group");
+    const draggedIsModule=drag.item.classList.contains("module");
+
+    const dragGroup=drag.item.closest(".module-group");
+    if(draggedIsModule && targetModule && targetModule!==drag.item &&
+       !(dragGroup && dragGroup===targetModule.closest(".module-group"))){
+      const r=targetModule.getBoundingClientRect();
+      const rel=(ev.clientY-r.top)/r.height;
+      if(rel>0.27 && rel<0.73){
+        drag.groupTarget=targetModule;
+        targetModule.classList.add("group-target");
+        placeholder.remove();
+        return;
+      }
+    }
+    if(targetModule && targetModule!==drag.item && targetGroup && draggedIsModule){
+      /* reorder inside the group the pointer is over */
+      const r=targetModule.getBoundingClientRect();
+      if(ev.clientY<r.top+r.height/2) targetModule.before(placeholder);
+      else targetModule.after(placeholder);
+      return;
+    }
+    if(targetGroup && targetGroup!==drag.item && draggedIsModule && !targetModule){
+      targetGroup.querySelector(".group-body").appendChild(placeholder);
+      return;
+    }
+    const topItem=under.closest(".drop-zone > .module, .drop-zone > .module-group");
+    if(topItem && topItem!==drag.item){
+      const r=topItem.getBoundingClientRect();
+      if(ev.clientY<r.top+r.height/2) topItem.before(placeholder);
+      else topItem.after(placeholder);
+    }else if(!topItem){
+      zone.appendChild(placeholder);
+    }
+  }
+  function onUp(){
+    if(!drag) return;
+    const item=drag.item, wasActive=drag.active, groupTarget=drag.groupTarget;
+    document.removeEventListener("pointermove",onMove);
+    document.removeEventListener("pointerup",onUp);
+    document.removeEventListener("pointercancel",onUp);
+    item.classList.remove("dragging-item");
+    item.style.left=item.style.top=item.style.width="";
+    document.body.classList.remove("dragging-module");
+    clearGroupTarget();
+    if(wasActive){
+      if(groupTarget){
+        placeholder.remove();
+        groupModules(item,groupTarget);
+      }else if(placeholder.parentNode){
+        placeholder.replaceWith(item);
+        cleanupGroups(); saveLayout(); drawPreview();
+      }
+    }else{
+      placeholder.remove();
+    }
+    drag=null;
+  }
+  document.querySelector("main").addEventListener("pointerdown",ev=>{
+    const handle=ev.target.closest(".drag-handle");
+    if(!handle || ev.button>0) return;
+    const item=handle.closest(".module[data-module], .module-group");
+    if(!item) return;
+    if(groupPickFrom) return; /* a header click is coming to finish grouping */
+    const r=item.getBoundingClientRect();
+    drag={item:item,startX:ev.clientX,startY:ev.clientY,
+          offsetX:ev.clientX-r.left,offsetY:ev.clientY-r.top,active:false,groupTarget:null};
+    document.addEventListener("pointermove",onMove);
+    document.addEventListener("pointerup",onUp);
+    document.addEventListener("pointercancel",onUp);
+    ev.preventDefault();
+  });
+
+  /* header buttons, by delegation so moved blocks keep working */
+  document.querySelector("main").addEventListener("click",ev=>{
+    const collapseBtn=ev.target.closest(".collapse-btn");
+    if(collapseBtn){
+      const item=collapseBtn.closest(".module[data-module], .module-group");
+      item.classList.toggle("collapsed");
+      collapseBtn.textContent=item.classList.contains("collapsed")?"▸":"▾";
+      saveLayout(); drawPreview();
+      return;
+    }
+    const ungroupBtn=ev.target.closest(".ungroup-btn");
+    if(ungroupBtn){
+      const g=ungroupBtn.closest(".module-group");
+      const mods=[...g.querySelectorAll(":scope > .group-body > .module")];
+      g.replaceWith(...mods);
+      saveLayout(); drawPreview();
+      return;
+    }
+    const pickBtn=ev.target.closest(".group-pick");
+    if(pickBtn){
+      const mod=pickBtn.closest(".module[data-module]");
+      setGroupPick(groupPickFrom===mod?null:mod);
+      return;
+    }
+    if(groupPickFrom){
+      const head=ev.target.closest(".module-head");
+      const mod=head&&head.closest(".module[data-module]");
+      if(mod && mod!==groupPickFrom){
+        const from=groupPickFrom; setGroupPick(null);
+        groupModules(from,mod);
+      }
+    }
+  });
+  document.querySelector("main").addEventListener("change",ev=>{
+    if(ev.target.classList.contains("group-name")) saveLayout();
+  });
+  document.addEventListener("keydown",ev=>{
+    if(ev.key==="Escape"&&groupPickFrom) setGroupPick(null);
+  });
+
+  /* keyboard: Alt+↑/↓ reorder, Alt+←/→ move to the previous/next area */
+  document.querySelector("main").addEventListener("keydown",ev=>{
+    if(!ev.altKey) return;
+    const handle=ev.target.closest&&ev.target.closest(".drag-handle");
+    if(!handle) return;
+    const item=handle.closest(".module[data-module], .module-group");
+    if(!item) return;
+    const parent=item.parentNode;
+    if(ev.key==="ArrowUp"&&item.previousElementSibling){
+      parent.insertBefore(item,item.previousElementSibling);
+    }else if(ev.key==="ArrowDown"&&item.nextElementSibling){
+      parent.insertBefore(item.nextElementSibling,item);
+    }else if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){
+      const zone=item.closest(".drop-zone");
+      const idx=LAYOUT_ZONES.indexOf(zone.id);
+      const next=LAYOUT_ZONES[clamp(idx+(ev.key==="ArrowRight"?1:-1),0,LAYOUT_ZONES.length-1)];
+      if(next!==zone.id) $(next).appendChild(item);
+      else return;
+    }else return;
+    ev.preventDefault();
+    cleanupGroups(); saveLayout(); drawPreview();
+    const h=item.querySelector(".drag-handle"); if(h) h.focus();
+  });
+
+  $("reset-layout").addEventListener("click",()=>{
+    setGroupPick(null);
+    applyLayout(null);
+    try{ localStorage.removeItem("zs_layout"); }catch(e){}
+    drawPreview();
+    toast(t("layoutReset"));
+  });
+})();
+
 /* ---------------- About window ---------------- */
 (function(){
   for(const id of ["app-version","about-version","about-version-row"]){
@@ -1424,6 +1832,7 @@ function toast(msg){
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
+loadLayout();
 (function init(){
   let restored=false;
   try{
