@@ -827,6 +827,24 @@ function renderTemplates(box,list){
       const keep={name:state.name,copies:state.copies,dpi:state.dpi,threshold:state.threshold,
                   bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
       const made=build();
+      /* every template fits inside the red 3 mm safety margin */
+      if(made.elements.length){
+        let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+        for(const el of made.elements) for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1]]){
+          const c=elCorner(el,fx,fy);
+          x1=Math.min(x1,c.x); y1=Math.min(y1,c.y); x2=Math.max(x2,c.x); y2=Math.max(y2,c.y);
+        }
+        const scale=Math.min(1,94/Math.max(1,x2-x1),44/Math.max(1,y2-y1));
+        const dx=3-x1*scale+(94-(x2-x1)*scale)/2, dy=3-y1*scale+(44-(y2-y1)*scale)/2;
+        if(scale<1||x1<3||y1<3||x2>97||y2>47){
+          for(const el of made.elements){
+            el.x=round1(el.x*scale+dx); el.y=round1(el.y*scale+dy);
+            el.w=round1(el.w*scale); el.h=round1(el.h*scale);
+            if(el.type==="text") el.size=Math.max(5,round1(el.size*scale));
+            if(el.stroke) el.stroke=Math.max(0.1,round1(el.stroke*scale));
+          }
+        }
+      }
       state=Object.assign({v:1},keep,made);
       setSelection(state.elements.length?[state.elements[0].id]:[]); state.groups={};
       commit(); syncAll();
