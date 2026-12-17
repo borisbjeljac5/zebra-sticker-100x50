@@ -3,6 +3,6 @@
    that it is running inside the portable desktop shell. */
 const { contextBridge } = require("electron");
 contextBridge.exposeInMainWorld("zebraStickerDesktop", {
-  version: "0.2",
+  version: "0.2.1",
   portable: !!process.env.PORTABLE_EXECUTABLE_DIR
 });

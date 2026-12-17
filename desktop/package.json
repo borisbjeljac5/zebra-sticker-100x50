@@ -1,1 +1,45 @@
-{"author":{"email":"borisbjeljac5@gmail.com","name":"Boris Bjeljac"},"build":{"appId":"works.voros.zebrasticker","directories":{"output":"dist"},"files":["main.js","preload.js","app/**/*","build/icon.png","package.json"],"portable":{"artifactName":"Zebra-Sticker-100x50-${version}-Windows-portable.exe"},"win":{"icon":"build/icon.png","signAndEditExecutable":false,"target":["portable"]}},"description":"Portable sticker designer for 100x50 mm labels on a Zebra ZD220","devDependencies":{"electron":"^33.2.0","electron-builder":"^24.13.3"},"homepage":"https://github.com/borisbjeljac5/zebra-sticker-100x50","license":"MIT","main":"main.js","name":"zebra-sticker-100x50","private":true,"productName":"Zebra Sticker 100x50","scripts":{"dist:win":"electron-builder --win portable --x64","start":"electron ."},"version":"0.2.0"}
+{
+  "author": {
+    "email": "borisbjeljac5@gmail.com",
+    "name": "Boris Bjeljac"
+  },
+  "build": {
+    "appId": "works.voros.zebrasticker",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "portable": {
+      "artifactName": "Zebra-Sticker-100x50-${version}-Windows-portable.exe"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false,
+      "target": [
+        "portable"
+      ]
+    }
+  },
+  "description": "Portable sticker designer for 100x50 mm labels on a Zebra ZD220",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3"
+  },
+  "homepage": "https://github.com/borisbjeljac5/zebra-sticker-100x50",
+  "license": "MIT",
+  "main": "main.js",
+  "name": "zebra-sticker-100x50",
+  "private": true,
+  "productName": "Zebra Sticker 100x50",
+  "scripts": {
+    "dist:win": "electron-builder --win portable --x64",
+    "start": "electron ."
+  },
+  "version": "0.2.1"
+}
