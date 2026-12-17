@@ -149,6 +149,12 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .ruler-y i{position:absolute;right:0;height:1px;width:6px;background:#93a3b1}
 .ruler-y i.major{width:10px}
 .ruler-y b{position:absolute;right:11px;transform:translateY(-50%);font-weight:600}
+.marquee{position:absolute;border:1.5px dashed #0f766e;background:rgba(15,118,110,.12);z-index:6;pointer-events:none}
+.el-item .lock-ic{flex:none}
+.el-item.grouped{margin-left:16px;width:calc(100% - 16px)}
+.el-item.group-head{background:#e6f4f2;font-weight:700}
+.el-item[draggable=true]{cursor:grab}
+.el-item.drop-before{box-shadow:0 -2px 0 #0f766e}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
 .el-tools{position:absolute;display:flex;gap:4px;pointer-events:auto;transform:translate(-50%,-100%)}
 .el-tools button{width:28px;height:28px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;
@@ -275,7 +281,11 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <button class="btn small" id="add-rect" type="button">＋ <span data-t="addRect">Rectangle</span></button>
       <button class="btn small" id="add-ellipse" type="button">＋ <span data-t="addEllipse">Ellipse</span></button>
     </div>
-    <p class="hint" data-t="dragHint">Drag elements on the sticker to move them. Drag the corner square to resize. Arrow keys nudge the selected element.</p>
+    <div class="row" style="margin-top:8px">
+      <button class="btn small grow" id="group-els" type="button">⊞ <span data-t="groupEls">Group selected</span></button>
+      <button class="btn small grow" id="ungroup-els" type="button">⊟ <span data-t="ungroupEls">Ungroup</span></button>
+    </div>
+    <p class="hint" data-t="dragHint">Drag on empty sticker area to select several elements, or Ctrl/Shift-click them. Drag layers to reorder, double-click a layer to rename it.</p>
 
           </div>
     </section>
@@ -319,6 +329,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <div class="ruler-x" id="ruler-x"></div>
         <div class="ruler-y" id="ruler-y"></div>
         <canvas id="label" width="1600" height="800"></canvas>
+        <div class="marquee" id="marquee" hidden></div>
         <div class="el-overlay" id="el-overlay" hidden>
           <div class="el-tools" id="el-tools">
             <button type="button" id="ov-rotate" title="Rotate 90°">⟳</button>
@@ -599,8 +610,8 @@ const nextId = ()=>"e"+(uid++)+"_"+Date.now().toString(36);
 /* ---------------- i18n ---------------- */
 const I18N = {
 en:{subtitle:"Quick text stickers for the Zebra ZD220 · works offline",undo:"Undo",redo:"Redo",copies:"Copies",print:"Print",
-templates:"Templates",myLabels:"My labels (gLabels)",elements:"Elements",addText:"Text",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
-dragHint:"Drag elements on the sticker to move them. Drag the corner square to resize. Arrow keys nudge the selected element.",
+templates:"Templates",myLabels:"My labels (gLabels)",elements:"Layers",addText:"Text",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
+dragHint:"Drag on empty sticker area to select several elements, or Ctrl/Shift-click them. Drag layers to reorder, double-click a layer to rename it.",groupEls:"Group selected",ungroupEls:"Ungroup",
 savedDesigns:"Saved designs",designName:"Design name",save:"Save",exportFile:"Export file",importFile:"Import",
 openSaved:"Open saved design",deleteSaved:"Delete saved design",
 autosaveHint:"Your current design is kept automatically on this computer, even after closing the file.",
@@ -648,8 +659,8 @@ grouped:"Blocks grouped. Drag the block header to move them together, ⊟ ungrou
 pickGroup:"Now click the header of another block to group them together. Esc cancels.",
 aboutInquiries:"For inquiries or questions about this software, contact the developer by email."},
 sl:{subtitle:"Hitre nalepke z besedilom za Zebra ZD220 · deluje brez interneta",undo:"Razveljavi",redo:"Uveljavi",copies:"Kopije",print:"Natisni",
-templates:"Predloge",myLabels:"Moje nalepke (gLabels)",elements:"Elementi",addText:"Besedilo",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
-dragHint:"Elemente na nalepki premikate z vlečenjem. Velikost spreminjate z vlečenjem vogalnega kvadrata. S puščicami premikate izbrani element.",
+templates:"Predloge",myLabels:"Moje nalepke (gLabels)",elements:"Plasti",addText:"Besedilo",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
+dragHint:"Povleci po praznem delu nalepke za izbor več elementov ali jih klikaj s Ctrl/Shift. Plasti povleci za preureditev, dvoklik za preimenovanje.",groupEls:"Združi izbrane",ungroupEls:"Razdruži",
 savedDesigns:"Shranjeni načrti",designName:"Ime načrta",save:"Shrani",exportFile:"Izvozi datoteko",importFile:"Uvozi",
 openSaved:"Odpri shranjen načrt",deleteSaved:"Izbriši shranjen načrt",
 autosaveHint:"Trenutni načrt se samodejno ohrani na tem računalniku, tudi po zaprtju datoteke.",
@@ -731,11 +742,11 @@ function buildFontPicker(){
 function textEl(o){ return Object.assign({id:nextId(),type:"text",x:5,y:5,w:90,h:16,text:"Text",
   font:"Noto Sans",size:24,bold:false,italic:false,underline:false,strike:false,align:"center",
   valign:"middle",lineHeight:1.12,letterSpacing:0,uppercase:false,invert:false,autofit:true,
-  rotation:0,hidden:false,locked:false},o||{}); }
+  rotation:0,hidden:false,locked:false,name:"",group:null},o||{}); }
 function shapeEl(type,o){ return Object.assign({id:nextId(),type:type,x:10,y:22,w:80,h:type==="line"?2:16,
-  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false,locked:false},o||{}); }
+  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false,locked:false,name:"",group:null},o||{}); }
 function defaultState(){
-  return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,
+  return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,groups:{},
     border:{style:"rounded",width:0.5,inset:2,radius:2.5},
     elements:[
       textEl({x:5,y:7,w:90,h:18,text:"Type your text here",size:32,bold:true}),
@@ -744,7 +755,20 @@ function defaultState(){
 }
 let state = defaultState();
 let selectedId = state.elements[0].id;
+let selectedIds = new Set([selectedId]);
 const sel = ()=>state.elements.find(e=>e.id===selectedId) || null;
+const selEls = ()=>state.elements.filter(e=>selectedIds.has(e.id));
+function setSelection(ids,primary){
+  selectedIds=new Set(ids);
+  selectedId=(primary!==undefined&&selectedIds.has(primary))?primary:(ids.length?ids[ids.length-1]:null);
+}
+function pruneSelection(){
+  const alive=new Set(state.elements.map(e=>e.id));
+  selectedIds=new Set([...selectedIds].filter(id=>alive.has(id)));
+  if(!alive.has(selectedId)) selectedId=selectedIds.size?[...selectedIds][selectedIds.size-1]:null;
+  if(selectedId!==null) selectedIds.add(selectedId);
+  if(!state.groups) state.groups={};
+}
 
 /* templates: [key, thumb bars, builder] */
 const TEMPLATES = [
@@ -795,7 +819,7 @@ function renderTemplates(box,list){
                   bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
       const made=build();
       state=Object.assign({v:1},keep,made);
-      selectedId=state.elements.length?state.elements[0].id:null;
+      setSelection(state.elements.length?[state.elements[0].id]:[]); state.groups={};
       commit(); syncAll();
       const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
     });
@@ -983,14 +1007,15 @@ function drawLabel(ctx,px,opts){
       ctx.save(); ctx.strokeStyle="rgba(180,83,9,.65)"; ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
       ctx.strokeRect(3*px,3*px,(LABEL_W-6)*px,(LABEL_H-6)*px); ctx.restore();
     }
-    const el=sel();
-    if(el && !el.hidden){
+    for(const el of selEls()){
+      if(el.hidden) continue;
       ctx.save();
       if(el.rotation){
         const cx=(el.x+el.w/2)*px, cy=(el.y+el.h/2)*px;
         ctx.translate(cx,cy); ctx.rotate(el.rotation*Math.PI/180); ctx.translate(-cx,-cy);
       }
-      ctx.strokeStyle=el.locked?"#b45309":"#0f766e"; ctx.lineWidth=2; ctx.setLineDash(el.locked?[6,4]:[]);
+      ctx.strokeStyle=el.locked?"#b45309":"#0f766e"; ctx.lineWidth=el.id===selectedId?2:1.4;
+      ctx.setLineDash(el.locked?[6,4]:[]);
       ctx.strokeRect(el.x*px,el.y*px,el.w*px,el.h*px);
       ctx.restore();
     }
@@ -1044,24 +1069,88 @@ function updateStatus(){
 
 /* ---------------- element list ---------------- */
 function renderElList(){
+  pruneSelection();
   const box=$("el-list"); box.innerHTML="";
-  /* topmost first, like a layers panel */
+  const seenGroups=new Set();
   [...state.elements].reverse().forEach(el=>{
-    const b=document.createElement("button"); b.type="button";
-    b.className="el-item"+(el.id===selectedId?" sel":"");
+    if(el.group && state.groups[el.group]){
+      if(!seenGroups.has(el.group)){
+        seenGroups.add(el.group);
+        const g=state.groups[el.group];
+        const members=state.elements.filter(e=>e.group===el.group);
+        const head=document.createElement("button"); head.type="button";
+        head.className="el-item group-head"+(members.every(m=>selectedIds.has(m.id))?" sel":"");
+        const arrow=document.createElement("span"); arrow.textContent=g.collapsed?"▸":"▾";
+        arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; commit(); renderElList(); });
+        const gt=document.createElement("span"); gt.className="t";
+        gt.textContent="⊞ "+(g.name||"Group")+" ("+members.length+")";
+        const geye=document.createElement("span");
+        geye.textContent=members.every(m=>m.hidden)?"🙈":"👁"; geye.title="Show / hide group";
+        geye.addEventListener("click",ev=>{ ev.stopPropagation();
+          const hide=!members.every(m=>m.hidden); members.forEach(m=>m.hidden=hide);
+          commit(); renderElList(); drawPreview(); });
+        head.append(arrow,gt,geye);
+        head.addEventListener("click",ev=>{
+          const ids=members.map(m=>m.id);
+          if(ev.ctrlKey||ev.metaKey||ev.shiftKey) setSelection([...new Set([...selectedIds,...ids])],ids[ids.length-1]);
+          else setSelection(ids);
+          renderElList(); syncProps(); drawPreview();
+        });
+        head.addEventListener("dblclick",()=>{
+          const name=prompt("Group name",g.name||"Group");
+          if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); }
+        });
+        box.appendChild(head);
+      }
+      if(state.groups[el.group].collapsed) return;
+    }
+    const b=document.createElement("button"); b.type="button"; b.draggable=true;
+    b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"");
     const kind=document.createElement("span"); kind.className="kind";
     kind.textContent=el.type==="text"?"T":el.type==="line"?"—":el.type==="rect"?"▭":"◯";
-    const tx=document.createElement("span"); tx.className="t"; tx.textContent=elLabel(el);
+    const tx=document.createElement("span"); tx.className="t";
+    tx.textContent=el.name||elLabel(el);
     if(el.hidden) tx.style.opacity=".45";
+    const lock=document.createElement("span"); lock.className="lock-ic";
+    lock.textContent=el.locked?"🔒":"🔓"; lock.title="Lock / unlock position";
+    lock.addEventListener("click",ev=>{ ev.stopPropagation(); el.locked=!el.locked;
+      commit(); renderElList(); drawPreview(); });
     const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
     eye.addEventListener("click",ev=>{ ev.stopPropagation(); el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
-    b.append(kind,tx,eye);
-    b.addEventListener("click",()=>{ selectedId=el.id; renderElList(); syncProps(); drawPreview(); });
+    b.append(kind,tx,lock,eye);
+    b.addEventListener("click",ev=>{
+      if(ev.ctrlKey||ev.metaKey||ev.shiftKey){
+        const ids=new Set(selectedIds);
+        if(ids.has(el.id)&&ids.size>1) ids.delete(el.id); else ids.add(el.id);
+        setSelection([...ids],el.id);
+      }else setSelection([el.id]);
+      renderElList(); syncProps(); drawPreview();
+    });
+    b.addEventListener("dblclick",()=>{
+      const name=prompt("Layer name",el.name||elLabel(el));
+      if(name!==null){ el.name=name.trim(); commit(true); renderElList(); }
+    });
+    b.addEventListener("dragstart",ev=>{ ev.dataTransfer.setData("text/plain",el.id); });
+    b.addEventListener("dragover",ev=>{ ev.preventDefault(); b.classList.add("drop-before"); });
+    b.addEventListener("dragleave",()=>b.classList.remove("drop-before"));
+    b.addEventListener("drop",ev=>{
+      ev.preventDefault(); b.classList.remove("drop-before");
+      const dragId=ev.dataTransfer.getData("text/plain");
+      if(!dragId||dragId===el.id) return;
+      const from=state.elements.findIndex(e=>e.id===dragId);
+      const to=state.elements.findIndex(e=>e.id===el.id);
+      if(from<0||to<0) return;
+      const [moved]=state.elements.splice(from,1);
+      state.elements.splice(state.elements.findIndex(e=>e.id===el.id)+1,0,moved);
+      commit(true); renderElList(); drawPreview();
+    });
     box.appendChild(b);
   });
   if(!state.elements.length){
     const p=document.createElement("p"); p.className="hint"; p.textContent="—"; box.appendChild(p);
   }
+  $("group-els").disabled=selEls().length<2;
+  $("ungroup-els").disabled=!selEls().some(e=>e.group);
 }
 
 
@@ -1091,7 +1180,7 @@ function restore(json){
     state.border=Object.assign({style:"solid",width:0.5,inset:2,radius:2},state.border);
     state.elements=state.elements.map(el=>el.type==="text"
       ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
-    if(!sel()) selectedId=state.elements.length?state.elements[0].id:null;
+    pruneSelection(); if(!sel()&&state.elements.length) setSelection([state.elements[0].id]);
     syncAll();
     try{ localStorage.setItem("zs_autosave",snapshot()); }catch(e){}
     return true;
@@ -1202,16 +1291,53 @@ $("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el&&!el.locked
 $("centre-h").addEventListener("click",()=>{ const el=sel(); if(el){ el.x=round1((LABEL_W-el.w)/2); syncProps(); changed(); } });
 $("centre-v").addEventListener("click",()=>{ const el=sel(); if(el){ el.y=round1((LABEL_H-el.h)/2); syncProps(); changed(); } });
 $("dup-el").addEventListener("click",()=>{
-  const el=sel(); if(!el) return;
-  const copy=JSON.parse(JSON.stringify(el)); copy.id=nextId();
-  copy.x=clamp(copy.x+3,0,LABEL_W-4); copy.y=clamp(copy.y+3,0,LABEL_H-4);
-  state.elements.push(copy); selectedId=copy.id; commit(true); syncAll();
+  const els=selEls(); if(!els.length) return;
+  const gidMap={}, copies=[];
+  for(const el of els){
+    const copy=JSON.parse(JSON.stringify(el)); copy.id=nextId();
+    copy.x=clamp(copy.x+3,0,LABEL_W-4); copy.y=clamp(copy.y+3,0,LABEL_H-4);
+    if(copy.group){
+      if(!gidMap[copy.group]){
+        gidMap[copy.group]="g"+nextId();
+        state.groups[gidMap[copy.group]]=Object.assign({},state.groups[copy.group],
+          {name:((state.groups[copy.group]||{}).name||"Group")+" copy"});
+      }
+      copy.group=gidMap[copy.group];
+    }
+    copies.push(copy); state.elements.push(copy);
+  }
+  setSelection(copies.map(c=>c.id));
+  commit(true); syncAll();
 });
 $("del-el").addEventListener("click",()=>{
-  const el=sel(); if(!el) return;
-  state.elements=state.elements.filter(e=>e.id!==el.id);
-  selectedId=state.elements.length?state.elements[state.elements.length-1].id:null;
+  if(!selectedIds.size) return;
+  state.elements=state.elements.filter(e=>!selectedIds.has(e.id));
+  setSelection(state.elements.length?[state.elements[state.elements.length-1].id]:[]);
   commit(true); syncAll();
+});
+$("group-els").addEventListener("click",()=>{
+  const els=selEls(); if(els.length<2) return;
+  if(!state.groups) state.groups={};
+  const gid="g"+nextId();
+  const n=Object.keys(state.groups).length+1;
+  state.groups[gid]={name:"Group "+n,collapsed:false};
+  /* bring members together at the topmost member, keeping their order */
+  const topIdx=Math.max(...els.map(e=>state.elements.indexOf(e)));
+  const rest=state.elements.filter(e=>!selectedIds.has(e.id));
+  const insertAt=rest.length-(state.elements.length-1-topIdx);
+  els.forEach(e=>e.group=gid);
+  rest.splice(Math.max(0,insertAt),0,...els);
+  state.elements=rest;
+  commit(true); renderElList(); drawPreview();
+  toast("Grouped "+els.length+" layers");
+});
+$("ungroup-els").addEventListener("click",()=>{
+  const els=selEls().filter(e=>e.group); if(!els.length) return;
+  const gids=new Set(els.map(e=>e.group));
+  els.forEach(e=>e.group=null);
+  for(const gid of gids)
+    if(!state.elements.some(e=>e.group===gid)) delete state.groups[gid];
+  commit(true); renderElList(); drawPreview();
 });
 function moveLayer(dir){
   const i=state.elements.findIndex(e=>e.id===selectedId); if(i<0) return;
@@ -1222,7 +1348,7 @@ function moveLayer(dir){
 $("up-el").addEventListener("click",()=>moveLayer(1));
 $("down-el").addEventListener("click",()=>moveLayer(-1));
 /* add elements */
-function addEl(el){ state.elements.push(el); selectedId=el.id; commit(true); syncAll(); return el; }
+function addEl(el){ state.elements.push(el); setSelection([el.id]); commit(true); syncAll(); return el; }
 $("add-text").addEventListener("click",()=>{
   addEl(textEl({x:10,y:18,w:80,h:14,text:"New text",size:20,bold:true}));
   const ta=$("p-text"); ta.focus(); ta.select();
@@ -1300,41 +1426,97 @@ canvas.addEventListener("pointerdown",ev=>{
   for(let i=state.elements.length-1;i>=0;i--){
     const el=state.elements[i]; if(el.hidden) continue;
     if(pointInEl(el,p)){
-      selectedId=el.id; renderElList(); syncProps(); drawPreview();
-      if(!el.locked){
-        drag={mode:"move",el:el,dx:p.x-el.x,dy:p.y-el.y,moved:false};
+      if(ev.ctrlKey||ev.metaKey||ev.shiftKey){
+        const ids=new Set(selectedIds);
+        if(ids.has(el.id)&&ids.size>1) ids.delete(el.id); else ids.add(el.id);
+        setSelection([...ids],el.id);
+        renderElList(); syncProps(); drawPreview();
+        return;
+      }
+      if(!selectedIds.has(el.id)) setSelection([el.id]);
+      else selectedId=el.id;
+      renderElList(); syncProps(); drawPreview();
+      const movable=selEls().filter(e=>!e.locked);
+      if(movable.length){
+        drag={mode:"move",el:el,dx:p.x,dy:p.y,moved:false,
+          collapseTo:selectedIds.size>1?el.id:null,
+          starts:movable.map(e=>({el:e,x:e.x,y:e.y}))};
         canvas.setPointerCapture(ev.pointerId);
         canvas.style.cursor="grabbing";
       }
       return;
     }
   }
-  selectedId=null; renderElList(); syncProps(); drawPreview();
+  drag={mode:"marquee",start:p,additive:ev.ctrlKey||ev.metaKey||ev.shiftKey,moved:false};
+  canvas.setPointerCapture(ev.pointerId);
 });
 canvas.addEventListener("pointermove",ev=>{
   if(!drag) return;
   const p=canvasPos(ev), el=drag.el;
   const snap=v=>ev.altKey?round1(v):Math.round(v*2)/2;
-  if(drag.mode==="move"){
-    el.x=clamp(snap(p.x-drag.dx),-el.w+4,LABEL_W-4);
-    el.y=clamp(snap(p.y-drag.dy),-el.h+4,LABEL_H-4);
+  if(drag.mode==="marquee"){
+    drag.moved=true;
+    const mq=$("marquee"), x1=Math.min(drag.start.x,p.x), y1=Math.min(drag.start.y,p.y);
+    mq.hidden=false;
+    mq.style.left=(x1/LABEL_W*100)+"%"; mq.style.top=(y1/LABEL_H*100)+"%";
+    mq.style.width=(Math.abs(p.x-drag.start.x)/LABEL_W*100)+"%";
+    mq.style.height=(Math.abs(p.y-drag.start.y)/LABEL_H*100)+"%";
+    drag.rect={x1:x1,y1:y1,x2:Math.max(drag.start.x,p.x),y2:Math.max(drag.start.y,p.y)};
+  }else if(drag.mode==="move"){
+    const dx=snap(p.x-drag.dx), dy=snap(p.y-drag.dy);
+    for(const st of drag.starts){ st.el.x=round1(st.x+dx); st.el.y=round1(st.y+dy); }
     drag.moved=true;
   }else if(drag.mode==="resize"){
-    const q=localPoint(el,p);
-    el.w=clamp(snap(q.x-el.x),4,LABEL_W+10);
-    el.h=clamp(snap(q.y-el.y),3,LABEL_H+10);
+    if(drag.starts.length===1){
+      const q=localPoint(el,p);
+      el.w=clamp(snap(q.x-el.x),4,LABEL_W+10);
+      el.h=clamp(snap(q.y-el.y),3,LABEL_H+10);
+    }else{
+      const bb=drag.bb;
+      const sx=clamp((p.x-bb.x)/Math.max(1,bb.w),0.1,4);
+      const sy=clamp((p.y-bb.y)/Math.max(1,bb.h),0.1,4);
+      for(const st of drag.starts){
+        st.el.x=round1(bb.x+(st.x-bb.x)*sx);
+        st.el.y=round1(bb.y+(st.y-bb.y)*sy);
+        st.el.w=Math.max(2,round1(st.w*sx));
+        st.el.h=Math.max(2,round1(st.h*sy));
+      }
+    }
     drag.moved=true;
   }else if(drag.mode==="rotate"){
-    const cx=el.x+el.w/2, cy=el.y+el.h/2;
-    let deg=Math.atan2(p.y-cy,p.x-cx)*180/Math.PI+90;
+    const bb=drag.bb;
+    let deg=Math.atan2(p.y-bb.cy,p.x-bb.cx)*180/Math.PI+90;
     deg=ev.altKey?Math.round(deg):Math.round(deg/15)*15;
-    el.rotation=((deg%360)+360)%360;
+    const delta=((deg%360)+360)%360;
+    const a=delta*Math.PI/180;
+    for(const st of drag.starts){
+      const cx=st.x+st.w/2, cy=st.y+st.h/2;
+      const dx=cx-bb.cx, dy=cy-bb.cy;
+      st.el.x=round1(bb.cx+dx*Math.cos(a)-dy*Math.sin(a)-st.w/2);
+      st.el.y=round1(bb.cy+dx*Math.sin(a)+dy*Math.cos(a)-st.h/2);
+      st.el.rotation=((st.rotation+delta)%360+360)%360;
+    }
     drag.moved=true;
   }
   syncProps(); drawPreview();
 });
 function endDrag(){
-  if(drag&&drag.moved) commit(true);
+  if(drag&&drag.mode==="marquee"){
+    $("marquee").hidden=true;
+    if(drag.moved&&drag.rect&&(drag.rect.x2-drag.rect.x1>1||drag.rect.y2-drag.rect.y1>1)){
+      const r=drag.rect;
+      const hit=state.elements.filter(el=>{
+        if(el.hidden) return false;
+        const cs=[[0,0],[1,0],[0,1],[1,1]].map(([fx,fy])=>elCorner(el,fx,fy));
+        const xs=cs.map(c=>c.x), ys=cs.map(c=>c.y);
+        return Math.max(...xs)>=r.x1&&Math.min(...xs)<=r.x2&&
+               Math.max(...ys)>=r.y1&&Math.min(...ys)<=r.y2;
+      }).map(e=>e.id);
+      setSelection(drag.additive?[...new Set([...selectedIds,...hit])]:hit);
+    }else if(!drag.additive) setSelection([]);
+    renderElList(); syncProps(); drawPreview();
+  }else if(drag&&drag.moved) commit(true);
+  else if(drag&&drag.collapseTo){ setSelection([drag.collapseTo]); renderElList(); syncProps(); drawPreview(); }
   drag=null; canvas.style.cursor="default";
 }
 canvas.addEventListener("pointerup",endDrag);
@@ -1350,45 +1532,66 @@ function elCorner(el,fx,fy){
   const dx=(fx-0.5)*el.w, dy=(fy-0.5)*el.h;
   return {x:cx+dx*Math.cos(a)-dy*Math.sin(a), y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
 }
+function selBBox(){
+  const els=selEls().filter(e=>!e.hidden); if(!els.length) return null;
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  for(const el of els) for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1]]){
+    const c=elCorner(el,fx,fy);
+    x1=Math.min(x1,c.x); y1=Math.min(y1,c.y); x2=Math.max(x2,c.x); y2=Math.max(y2,c.y);
+  }
+  return {x:x1,y:y1,w:x2-x1,h:y2-y1,cx:(x1+x2)/2,cy:(y1+y2)/2};
+}
 function positionOverlay(){
-  const ov=$("el-overlay"), el=sel();
-  if(!el||el.hidden){ ov.hidden=true; return; }
+  const ov=$("el-overlay"), el=sel(), bb=selBBox();
+  if(!el||!bb){ ov.hidden=true; return; }
   ov.hidden=false;
   const pct=p=>({left:(p.x/LABEL_W*100)+"%",top:(p.y/LABEL_H*100)+"%"});
-  const topMid=elCorner(el,0.5,0), br=elCorner(el,1,1);
+  const multi=selEls().length>1;
+  const topMid=multi?{x:bb.cx,y:bb.y}:elCorner(el,0.5,0);
+  const br=multi?{x:bb.x+bb.w,y:bb.y+bb.h}:elCorner(el,1,1);
   const tools=$("el-tools");
   const tx=clamp(topMid.x,14,LABEL_W-14), ty=Math.max(topMid.y,9);
   Object.assign(tools.style,pct({x:tx,y:ty}));
   tools.style.marginTop="-6px";
   const rh=$("ov-rotate-handle");
-  const a=(el.rotation||0)*Math.PI/180;
+  const a=multi?0:(el.rotation||0)*Math.PI/180;
   const rp={x:topMid.x+Math.sin(a)*7, y:topMid.y-Math.cos(a)*7};
   Object.assign(rh.style,pct({x:clamp(rp.x,2,LABEL_W-2),y:clamp(rp.y,2,LABEL_H-2)}));
   Object.assign($("ov-resize").style,pct({x:clamp(br.x,1,LABEL_W-1),y:clamp(br.y,1,LABEL_H-1)}));
   const lockBtn=$("ov-lock");
-  lockBtn.textContent=el.locked?"🔒":"🔓";
-  lockBtn.classList.toggle("active",!!el.locked);
-  lockBtn.title=el.locked?"Unlock position":"Lock position";
-  $("ov-rotate").disabled=!!el.locked;
-  rh.disabled=!!el.locked;
-  $("ov-resize").disabled=!!el.locked;
+  const allLocked=selEls().every(e=>e.locked);
+  lockBtn.textContent=allLocked?"🔒":"🔓";
+  lockBtn.classList.toggle("active",allLocked);
+  lockBtn.title=allLocked?"Unlock position":"Lock position";
+  $("ov-rotate").disabled=allLocked;
+  rh.disabled=allLocked;
+  $("ov-resize").disabled=allLocked;
 }
 $("ov-delete").addEventListener("click",()=>{ if(sel()) $("del-el").click(); });
 $("ov-lock").addEventListener("click",()=>{
-  const el=sel(); if(!el) return;
-  el.locked=!el.locked; commit(true); syncProps(); drawPreview();
-  toast(el.locked?"Position locked":"Position unlocked");
+  const els=selEls(); if(!els.length) return;
+  const lock=!els.every(e=>e.locked);
+  els.forEach(e=>e.locked=lock);
+  commit(true); renderElList(); syncProps(); drawPreview();
+  toast(lock?"Position locked":"Position unlocked");
 });
 $("ov-rotate").addEventListener("click",()=>{
-  const el=sel(); if(!el||el.locked) return;
-  el.rotation=((Math.round((el.rotation||0)/90)+1)%4)*90;
+  const els=selEls().filter(e=>!e.locked); if(!els.length) return;
+  const bb=selBBox();
+  for(const el of els){
+    const cx=el.x+el.w/2, cy=el.y+el.h/2;
+    const dx=cx-bb.cx, dy=cy-bb.cy;
+    el.x=round1(bb.cx-dy-el.w/2); el.y=round1(bb.cy+dx-el.h/2);
+    el.rotation=((Math.round((el.rotation||0)/90)+1)%4)*90;
+  }
   commit(true); syncProps(); drawPreview();
 });
 for(const [id,mode] of [["ov-resize","resize"],["ov-rotate-handle","rotate"]]){
   $(id).addEventListener("pointerdown",ev=>{
-    const el=sel(); if(!el||el.locked) return;
+    const el=sel(); if(!el||selEls().every(e=>e.locked)) return;
     ev.preventDefault(); ev.stopPropagation();
-    drag={mode:mode,el:el,moved:false};
+    drag={mode:mode,el:el,moved:false,bb:selBBox(),
+      starts:selEls().filter(e=>!e.locked).map(e=>({el:e,x:e.x,y:e.y,w:e.w,h:e.h,rotation:e.rotation||0}))};
     const move=e2=>{
       if(!drag) return;
       canvas.dispatchEvent(new PointerEvent("pointermove",e2));
@@ -1422,13 +1625,21 @@ document.addEventListener("keydown",ev=>{
     }
     return;
   }
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="a"){
+    ev.preventDefault(); setSelection(state.elements.filter(e=>!e.hidden).map(e=>e.id));
+    renderElList(); syncProps(); drawPreview(); return;
+  }
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="g"){
+    ev.preventDefault();
+    $(ev.shiftKey?"ungroup-els":"group-els").click(); return;
+  }
   const el=sel(); if(!el) return;
-  if(el.locked && ev.key.startsWith("Arrow")) return;
   const step=ev.shiftKey?0.1:0.5;
-  if(ev.key==="ArrowLeft"){ el.x=round1(el.x-step); }
-  else if(ev.key==="ArrowRight"){ el.x=round1(el.x+step); }
-  else if(ev.key==="ArrowUp"){ el.y=round1(el.y-step); }
-  else if(ev.key==="ArrowDown"){ el.y=round1(el.y+step); }
+  const movable=selEls().filter(e=>!e.locked);
+  if(ev.key==="ArrowLeft"){ movable.forEach(e=>e.x=round1(e.x-step)); }
+  else if(ev.key==="ArrowRight"){ movable.forEach(e=>e.x=round1(e.x+step)); }
+  else if(ev.key==="ArrowUp"){ movable.forEach(e=>e.y=round1(e.y-step)); }
+  else if(ev.key==="ArrowDown"){ movable.forEach(e=>e.y=round1(e.y+step)); }
   else if(ev.key==="Delete"||ev.key==="Backspace"){ $("del-el").click(); return; }
   else return;
   ev.preventDefault(); syncProps(); changed();
