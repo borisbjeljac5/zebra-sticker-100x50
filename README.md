@@ -4,7 +4,7 @@ A portable, single-file sticker designer for **100 mm × 50 mm** labels on a
 **Zebra ZD220** (203 dpi). Built as a quicker alternative to gLabels for the
 common case: type custom text, format it, print it — or export an exact-size PDF.
 
-**Version 0.3.1** · Developer: Boris Bjeljac · borisbjeljac5@gmail.com
+**Version 0.3.2** · Developer: Boris Bjeljac · borisbjeljac5@gmail.com
 
 ## Use it (no installation)
 
@@ -86,7 +86,7 @@ design.
 ## Portable Windows app (.exe)
 
 The same web app is also packed as a **single click-and-run Windows
-program**: `Zebra-Sticker-100x50-0.3.1-Windows-portable.exe` (about 72 MB,
+program**: `Zebra-Sticker-100x50-0.3.2-Windows-portable.exe` (about 72 MB,
 the size is the embedded Chromium engine). Copy that one file to a USB
 drive, double-click it on any Windows 10/11 PC — no installation, no
 administrator rights, no internet. It opens in its own window with a

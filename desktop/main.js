@@ -9,7 +9,7 @@ const path = require("path");
 const fs = require("fs");
 
 const APP_NAME = "Zebra Sticker 100×50";
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 const DEVELOPER = "Boris Bjeljac";
 const EMAIL = "borisbjeljac5@gmail.com";
 

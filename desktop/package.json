@@ -41,5 +41,5 @@
     "dist:win": "electron-builder --win portable --x64",
     "start": "electron ."
   },
-  "version": "0.3.1"
+  "version": "0.3.2"
 }
