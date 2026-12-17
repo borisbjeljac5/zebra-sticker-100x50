@@ -543,6 +543,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <select id="o-orient">
           <option value="landscape" data-t="orientLand">Landscape page 100×50 mm</option>
           <option value="rotated" data-t="orientRot">Rotated page 50×100 mm (Zebra driver portrait)</option>
+          <option value="rotated-ccw" data-t="orientRotCcw">Rotated other way 50×100 mm</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" id="o-bw"> <span data-t="pureBW">Pure black &amp; white output (recommended for thermal)</span></label>
@@ -640,7 +641,7 @@ centreH:"Centre ↔",centreV:"Centre ↕",duplicate:"Duplicate",forward:"Forward
 border:"Sticker border",borderStyle:"Border style",borderNone:"No border",borderSolid:"Solid",
 borderRounded:"Rounded corners",borderDashed:"Dashed",borderDotted:"Dotted",borderDouble:"Double line",borderThick:"Thick frame",
 thickness:"Thickness",inset:"Distance from edge",cornerRadius:"Corner radius",
-output:"Output",printOrient:"Print orientation",orientLand:"Landscape page 100×50 mm",orientRot:"Rotated page 50×100 mm (Zebra driver portrait)",copyZpl:"Copy ZPL to clipboard",resolution:"PDF / PNG resolution",bwThreshold:"Black/white threshold",
+output:"Output",printOrient:"Print orientation",orientLand:"Landscape page 100×50 mm",orientRot:"Rotated page 50×100 mm (Zebra driver portrait)",orientRotCcw:"Rotated other way 50×100 mm",copyZpl:"Copy ZPL to clipboard",resolution:"PDF / PNG resolution",bwThreshold:"Black/white threshold",
 pureBW:"Pure black & white output (recommended for thermal)",calX:"Calibration offset X",calY:"Calibration offset Y",
 calHint:"Calibration shifts only the printed / exported sticker, not the preview, so you can line it up with your label stock once.",
 version:"version",developer:"Developer",
@@ -689,7 +690,7 @@ centreH:"Sredina ↔",centreV:"Sredina ↕",duplicate:"Podvoji",forward:"Naprej"
 border:"Obroba nalepke",borderStyle:"Slog obrobe",borderNone:"Brez obrobe",borderSolid:"Polna",
 borderRounded:"Zaobljeni vogali",borderDashed:"Črtkana",borderDotted:"Pikčasta",borderDouble:"Dvojna črta",borderThick:"Debel okvir",
 thickness:"Debelina",inset:"Razdalja od roba",cornerRadius:"Polmer vogalov",
-output:"Izhod",printOrient:"Usmerjenost tiskanja",orientLand:"Ležeča stran 100×50 mm",orientRot:"Zasukana stran 50×100 mm (Zebra gonilnik pokončno)",copyZpl:"Kopiraj ZPL v odložišče",resolution:"Ločljivost PDF / PNG",bwThreshold:"Prag črno/belo",
+output:"Izhod",printOrient:"Usmerjenost tiskanja",orientLand:"Ležeča stran 100×50 mm",orientRot:"Zasukana stran 50×100 mm (Zebra gonilnik pokončno)",orientRotCcw:"Zasukano v drugo smer 50×100 mm",copyZpl:"Kopiraj ZPL v odložišče",resolution:"Ločljivost PDF / PNG",bwThreshold:"Prag črno/belo",
 pureBW:"Čisti črno-beli izhod (priporočeno za termični tisk)",calX:"Kalibracijski zamik X",calY:"Kalibracijski zamik Y",
 calHint:"Kalibracija zamakne samo natisnjeno / izvoženo nalepko, ne predogleda, tako da jo enkrat poravnate z vašimi nalepkami.",
 version:"različica",developer:"Razvijalec",
@@ -1744,11 +1745,14 @@ function bwCanvas(c){
 }
 function doPrint(){
   let c=bwCanvas(outputCanvas(203));
-  const rotated=($("o-orient").value==="rotated");
+  const orient=$("o-orient").value;
+  const rotated=(orient==="rotated"||orient==="rotated-ccw");
   if(rotated){
     const r=document.createElement("canvas"); r.width=c.height; r.height=c.width;
     const rx=r.getContext("2d");
-    rx.translate(r.width,0); rx.rotate(Math.PI/2); rx.drawImage(c,0,0);
+    if(orient==="rotated"){ rx.translate(r.width,0); rx.rotate(Math.PI/2); }
+    else{ rx.translate(0,r.height); rx.rotate(-Math.PI/2); }
+    rx.drawImage(c,0,0);
     c=r;
   }
   let pageStyle=document.getElementById("page-style");
