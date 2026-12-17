@@ -105,6 +105,13 @@ Build it yourself: `python3 build.py`, copy `index.html` to
 `.github/workflows/build.yml` does the same on a Windows runner and
 attaches the .exe to version-tag releases.
 
+## Hosted site
+
+The app is hosted on Cloudflare Pages at https://zebralab.pages.dev,
+auto-deployed from this repository, kept out of search engines, and
+protected by a server-side PIN gate (`functions/_middleware.js`). The PIN
+is set only as the `SITE_PIN` secret in the Cloudflare dashboard.
+
 ## Repository layout
 
 | File | Purpose |
