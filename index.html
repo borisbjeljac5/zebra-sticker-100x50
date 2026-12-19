@@ -405,6 +405,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <div class="module-body">
     <div class="stack">
       <textarea id="p-text" rows="3" spellcheck="false" aria-label="Text"></textarea>
+      <button class="btn small" id="add-textbox" type="button">＋ <span data-t="addTextbox">Add text box</span></button>
       <div class="symbols" id="symbols" aria-label="Insert symbol"></div>
       <div class="row">
         <button class="btn small" type="button" data-var="{date}">📅 {date}</button>
@@ -681,7 +682,7 @@ const nextId = ()=>"e"+(uid++)+"_"+Date.now().toString(36);
 /* ---------------- i18n ---------------- */
 const I18N = {
 en:{subtitle:"Quick text stickers for the Zebra ZD220 · works offline",undo:"Undo",redo:"Redo",copies:"Copies",print:"Print",
-templates:"Templates",myLabels:"My labels (gLabels)",elements:"Layers",addText:"Text",addBarcode:"Barcode",addImage:"Image / logo",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
+templates:"Templates",myLabels:"My labels (gLabels)",elements:"Layers",addText:"Text",addTextbox:"Add text box",addBarcode:"Barcode",addImage:"Image / logo",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
 dragHint:"Drag on empty sticker area to select several elements, or Ctrl/Shift-click them. Drag layers to reorder, double-click a layer to rename it.",groupEls:"Group selected",ungroupEls:"Ungroup",
 savedDesigns:"Saved designs",designName:"Design name",save:"Save",exportFile:"Export file",importFile:"Import",
 openSaved:"Open saved design",deleteSaved:"Delete saved design",
@@ -730,7 +731,7 @@ grouped:"Blocks grouped. Drag the block header to move them together, ⊟ ungrou
 pickGroup:"Now click the header of another block to group them together. Esc cancels.",
 aboutInquiries:"For inquiries or questions about this software, contact the developer by email."},
 sl:{subtitle:"Hitre nalepke z besedilom za Zebra ZD220 · deluje brez interneta",undo:"Razveljavi",redo:"Uveljavi",copies:"Kopije",print:"Natisni",
-templates:"Predloge",myLabels:"Moje nalepke (gLabels)",elements:"Plasti",addText:"Besedilo",addBarcode:"Črtna koda",addImage:"Slika / logotip",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
+templates:"Predloge",myLabels:"Moje nalepke (gLabels)",elements:"Plasti",addText:"Besedilo",addTextbox:"Dodaj besedilno polje",addBarcode:"Črtna koda",addImage:"Slika / logotip",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
 dragHint:"Povleci po praznem delu nalepke za izbor več elementov ali jih klikaj s Ctrl/Shift. Plasti povleci za preureditev, dvoklik za preimenovanje.",groupEls:"Združi izbrane",ungroupEls:"Razdruži",
 savedDesigns:"Shranjeni načrti",designName:"Ime načrta",save:"Shrani",exportFile:"Izvozi datoteko",importFile:"Uvozi",
 openSaved:"Odpri shranjen načrt",deleteSaved:"Izbriši shranjen načrt",
@@ -1524,9 +1525,17 @@ $("up-el").addEventListener("click",()=>moveLayer(1));
 $("down-el").addEventListener("click",()=>moveLayer(-1));
 /* add elements */
 function addEl(el){ state.elements.push(el); setSelection([el.id]); commit(true); syncAll(); return el; }
-$("add-text").addEventListener("click",()=>{
-  addEl(textEl({x:10,y:18,w:80,h:14,text:"New text",size:20,bold:true}));
+function insertTextbox(x,y){
+  addEl(textEl({x:x===undefined?10:x,y:y===undefined?18:y,w:80,h:14,text:"New text",size:20,bold:true}));
   const ta=$("p-text"); ta.focus(); ta.select();
+}
+$("add-text").addEventListener("click",()=>insertTextbox());
+$("add-textbox").addEventListener("click",()=>insertTextbox());
+$("label").addEventListener("dblclick",e=>{
+  const pos=canvasPos(e);
+  const inside=state.elements.some(el=>!el.hidden&&pos.x>=el.x&&pos.x<=el.x+el.w&&pos.y>=el.y&&pos.y<=el.y+el.h);
+  if(!inside)
+    insertTextbox(Math.max(3,Math.min(17,pos.x-40)),Math.max(3,Math.min(33,pos.y-7)));
 });
 $("add-line").addEventListener("click",()=>addEl(shapeEl("line",{})));
 $("add-rect").addEventListener("click",()=>addEl(shapeEl("rect",{x:8,y:8,w:84,h:34})));
