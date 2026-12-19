@@ -2731,13 +2731,13 @@ $("theme-btn").addEventListener("click",()=>{
   const dark=!document.body.classList.contains("dark");
   try{ localStorage.setItem("zs_dark",dark?"1":"0"); }catch(e){}
   applyTheme();
-tplSyncLoad();
 });
 $("scheme-select").addEventListener("change",e=>{
   try{ localStorage.setItem("zs_scheme",e.target.value); }catch(err){}
   applyTheme();
 });
 applyTheme();
+tplSyncLoad();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
