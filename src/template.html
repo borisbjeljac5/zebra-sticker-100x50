@@ -49,7 +49,14 @@ body.scheme-red{--bg:#f6ecea;--accent:#c0392b;--accent-dark:#9c2b1f;--accent-sof
 .ctx-menu{position:fixed;z-index:80;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:190px}
 .ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
 .ctx-menu button:hover{background:var(--accent-soft)}
-.module.narrow .grid2,.module.narrow .grid4{grid-template-columns:1fr}
+.module.narrow .grid2{grid-template-columns:1fr}
+.module.narrow .grid4{grid-template-columns:1fr 1fr}
+.module.very-narrow .grid4{grid-template-columns:1fr}
+body.free-workspace main{display:block;position:relative;min-height:1800px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:20px 20px}
+body.free-workspace .module{position:absolute;z-index:2}
+body.free-workspace .col,body.free-workspace .drop-zone{display:contents}
 .module.narrow .tpl-grid{grid-template-columns:1fr}
 .module{resize:both;overflow:auto;min-width:180px;min-height:64px}
 .module .module-body{font-size:calc(14px * var(--mod-scale,1))}
@@ -305,6 +312,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 
 <div class="layout-bar">
   <span data-t="layoutHint">Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.</span>
+  <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
 </div>
 
@@ -2744,7 +2752,8 @@ tplSyncLoad();
   const ro=new ResizeObserver(entries=>{
     for(const en of entries){
       const mod=en.target, w=en.contentRect.width;
-      mod.classList.toggle("narrow",w<300);
+      mod.classList.toggle("narrow",w<340);
+      mod.classList.toggle("very-narrow",w<220);
       mod.style.setProperty("--mod-scale",Math.max(.72,Math.min(1.25,w/340)).toFixed(2));
       if(mod.id&&w>0){ sizes[mod.id]={w:Math.round(mod.offsetWidth),h:Math.round(mod.offsetHeight)};
         try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(e){} }
@@ -2755,6 +2764,60 @@ tplSyncLoad();
     if(saved){ mod.style.width=saved.w+"px"; mod.style.height=saved.h+"px"; }
     ro.observe(mod);
   });
+})();
+(function freeWorkspace(){
+  const main=document.querySelector("main");
+  let pos={};
+  try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(e){}
+  let zTop=10;
+  function place(mod,x,y){
+    mod.style.left=Math.round(x/10)*10+"px";
+    mod.style.top=Math.round(y/10)*10+"px";
+  }
+  function enable(){
+    document.body.classList.add("free-workspace");
+    const mainRect=main.getBoundingClientRect();
+    document.querySelectorAll(".module").forEach((mod,i)=>{
+      const r=mod.getBoundingClientRect();
+      if(!mod.style.width) mod.style.width=r.width+"px";
+      place(mod,pos[mod.id]?pos[mod.id].x:r.left-mainRect.left,
+                pos[mod.id]?pos[mod.id].y:r.top-mainRect.top+main.scrollTop);
+      mod.style.zIndex=++zTop;
+    });
+    try{ localStorage.setItem("zs_free","1"); }catch(e){}
+  }
+  function disable(){
+    document.body.classList.remove("free-workspace");
+    document.querySelectorAll(".module").forEach(mod=>{
+      mod.style.left=""; mod.style.top=""; mod.style.zIndex="";
+    });
+    try{ localStorage.removeItem("zs_free"); }catch(e){}
+  }
+  $("free-workspace").addEventListener("click",()=>{
+    document.body.classList.contains("free-workspace")?disable():enable();
+  });
+  document.addEventListener("pointerdown",e=>{
+    if(!document.body.classList.contains("free-workspace")) return;
+    const mod=e.target.closest(".module");
+    if(!mod) return;
+    mod.style.zIndex=++zTop;
+    if(!e.target.closest(".drag-handle")) return;
+    e.preventDefault(); e.stopPropagation();
+    const startX=e.clientX,startY=e.clientY;
+    const origX=mod.offsetLeft,origY=mod.offsetTop;
+    const move=ev=>{
+      place(mod,Math.max(0,origX+ev.clientX-startX),Math.max(0,origY+ev.clientY-startY));
+    };
+    const up=()=>{
+      document.removeEventListener("pointermove",move);
+      document.removeEventListener("pointerup",up);
+      pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop};
+      try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
+    };
+    document.addEventListener("pointermove",move);
+    document.addEventListener("pointerup",up);
+  },true);
+  try{ if(localStorage.getItem("zs_free")==="1") setTimeout(enable,50); }catch(e){}
 })();
 
 /* ---------------- init ---------------- */
