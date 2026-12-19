@@ -83,6 +83,16 @@ export async function onRequest(context) {
     return loginPage(true);
   }
 
+  if (url.pathname === "/__logout") {
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: "/",
+        "set-cookie": `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`
+      }
+    });
+  }
+
   const cookies = request.headers.get("cookie") || "";
   const ok = cookies.split(";").some(c => c.trim() === `${COOKIE}=${expected}`);
   if (ok) return next();

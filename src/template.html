@@ -242,6 +242,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </div>
   </div>
   <div class="top-actions">
+    <button class="btn ghost-dark" id="lock-btn" type="button">🔒 <span data-t="lock">Lock</span></button>
     <button class="btn ghost-dark" id="about-btn" type="button">ℹ <span data-t="about">About</span></button>
     <button class="btn ghost-dark" id="lang-btn" type="button">SL</button>
     <button class="btn ghost-dark" id="undo-btn" type="button" title="Ctrl+Z">↩ <span data-t="undo">Undo</span></button>
@@ -317,6 +318,19 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <button class="btn small" id="delete-preset" type="button">🗑 <span data-t="deleteSaved">Delete saved design</span></button>
       <p class="hint" data-t="autosaveHint">Your current design is kept automatically on this computer, even after closing the file.</p>
     </div>
+      </div>
+    </section>
+    <section class="panel module" id="mod-history" data-module>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="history">History</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-body">
+        <div class="stack">
+          <div class="row">
+            <button class="btn small grow" id="save-history" type="button">🕘 <span data-t="saveHistory">Save to history</span></button>
+            <button class="btn small grow" id="clear-history" type="button">🗑 <span data-t="clearHistory">Clear history</span></button>
+          </div>
+          <div id="history-list" class="stack"></div>
+          <p class="hint" data-t="historyHint">Printed and PDF labels are kept here automatically, newest first. Click one to load it again.</p>
+        </div>
       </div>
     </section>
   </div>
@@ -693,7 +707,7 @@ pdfDone:"PDF downloaded — page size exactly 100 × 50 mm.",pngDone:"PNG downlo
 zplDone:"ZPL file downloaded.",zplCopied:"ZPL copied to clipboard.",
 imported:"Design imported.",importFail:"That file could not be read as a sticker design.",
 printHint:"Choose the Zebra ZD220, 100 × 50 mm, scale 100 %, margins None.",
-untitled:"Untitled sticker",about:"About",contact:"Contact",close:"Close",
+untitled:"Untitled sticker",about:"About",lock:"Lock",history:"History",saveHistory:"Save to history",clearHistory:"Clear history",historyHint:"Printed and PDF labels are kept here automatically, newest first. Click one to load it again.",contact:"Contact",close:"Close",
 emailDeveloper:"Email the developer",
 aboutDesc:"Portable sticker designer for 100 × 50 mm labels on a Zebra ZD220. Type custom text, format it, print it directly or export an exact-size PDF. Works offline from a USB drive, with no installation.",
 layoutHint:"Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.",
@@ -1960,6 +1974,7 @@ function doPrint(){
   const area=$("print-area"); area.innerHTML="";
   area.classList.toggle("rotated",rotated);
   for(const url of urls){ const img=document.createElement("img"); img.src=url; img.alt=""; area.appendChild(img); }
+  saveToHistory("print");
   toast(t("printHint"));
   setTimeout(()=>window.print(),60);
 }
@@ -2046,7 +2061,7 @@ async function buildPDF(){
   push(xref+"trailer\n<< /Size "+total+" /Root 1 0 R /Info "+infoNum+" 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF\n");
   return new Blob(parts,{type:"application/pdf"});
 }
-async function downloadPDF(){ const pdf=await buildPDF(); if(pdf){ download(pdf,fileName("pdf")); toast(t("pdfDone")); } }
+async function downloadPDF(){ const pdf=await buildPDF(); if(pdf){ saveToHistory("pdf"); download(pdf,fileName("pdf")); toast(t("pdfDone")); } }
 $("pdf-btn").addEventListener("click",downloadPDF);
 $("pdf-btn2").addEventListener("click",downloadPDF);
 
@@ -2099,7 +2114,7 @@ function toast(msg){
 const LAYOUT_ZONES = ["zone-left","zone-under","zone-right"];
 const DEFAULT_LAYOUT = {
   "zone-left":[],
-  "zone-under":["mod-font","mod-style","mod-position","mod-border","mod-templates","mod-elements","mod-saved","mod-output"],
+  "zone-under":["mod-font","mod-style","mod-position","mod-border","mod-templates","mod-elements","mod-saved","mod-history","mod-output"],
   "zone-right":[]
 };
 let groupPickFrom = null;
@@ -2407,6 +2422,51 @@ function setGroupPick(mod){
     if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom) dlg.close();
   });
 })();
+
+/* ---------------- history ---------------- */
+function loadHistory(){
+  try{ return JSON.parse(localStorage.getItem("zs_history")||"[]"); }catch(e){ return []; }
+}
+function saveToHistory(reason){
+  const items=loadHistory();
+  const snap=JSON.stringify(state);
+  if(items.length&&items[0].snap===snap) return;
+  const firstText=(state.elements.find(e=>e.type==="text"&&e.text.trim())||{}).text||state.name||"";
+  items.unshift({at:Date.now(),reason:reason||"manual",
+    label:firstText.split("\n")[0].slice(0,40)||state.name,snap:snap});
+  try{ localStorage.setItem("zs_history",JSON.stringify(items.slice(0,30))); }catch(e){}
+  renderHistory();
+}
+function renderHistory(){
+  const box=$("history-list"); if(!box) return;
+  box.innerHTML="";
+  const items=loadHistory();
+  if(!items.length){ box.innerHTML='<p class="hint">—</p>'; return; }
+  items.forEach((item,i)=>{
+    const row=document.createElement("div"); row.className="row";
+    const b=document.createElement("button"); b.type="button"; b.className="btn small grow";
+    const d=new Date(item.at), pad=n=>String(n).padStart(2,"0");
+    b.textContent=pad(d.getDate())+"."+pad(d.getMonth()+1)+". "+pad(d.getHours())+":"+pad(d.getMinutes())+" · "+item.label;
+    b.title=item.reason;
+    b.addEventListener("click",()=>{ restore(item.snap); commit(true); toast(item.label); });
+    const del=document.createElement("button"); del.type="button"; del.className="btn small"; del.textContent="✕";
+    del.addEventListener("click",()=>{
+      const list=loadHistory(); list.splice(i,1);
+      try{ localStorage.setItem("zs_history",JSON.stringify(list)); }catch(e){}
+      renderHistory();
+    });
+    row.append(b,del); box.appendChild(row);
+  });
+}
+$("save-history").addEventListener("click",()=>{ saveToHistory("manual"); toast(t("history")); });
+$("clear-history").addEventListener("click",()=>{
+  try{ localStorage.removeItem("zs_history"); }catch(e){}
+  renderHistory();
+});
+$("lock-btn").addEventListener("click",()=>{
+  if(location.protocol==="http:"||location.protocol==="https:") location.href="/__logout";
+  else toast("Lock works on the hosted site (zebralab)");
+});
 
 /* ---------------- init ---------------- */
 buildFontPicker();
