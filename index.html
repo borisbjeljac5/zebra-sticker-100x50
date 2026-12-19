@@ -49,16 +49,21 @@ body.dark .about-card,body.dark dialog{background:var(--panel);color:var(--ink)}
 body.dark .tpl .thumb{border-color:#33414c}
 #scheme-select{appearance:none;-webkit-appearance:none;background:var(--header);border:1px solid var(--header-line);color:#ffffff;border-radius:9px;padding:7px 9px;font-weight:600}
 #scheme-select option{color:#17202a}
-body.scheme-blue{--accent:#1d6fb8;--accent-dark:#155a94;--accent-soft:#e0eef8;--header:#122a3e;--header-soft:#bcd6ea;--header-line:#33566e}
-body.scheme-copper{--accent:#b87333;--accent-dark:#96591f;--accent-soft:#f6e8da;--header:#2e2013;--header-soft:#ecd3b8;--header-line:#6e5233}
-body.scheme-purple{--accent:#7c3aed;--accent-dark:#6528c9;--accent-soft:#eee7fd;--header:#22133e;--header-soft:#d8c8f5;--header-line:#4c3370}
-body.scheme-red{--accent:#c0392b;--accent-dark:#9c2b1f;--accent-soft:#fbe7e4;--header:#331512;--header-soft:#f0c4bc;--header-line:#703a33}
+body.scheme-blue{--bg:#e9f0f6;--accent:#1d6fb8;--accent-dark:#155a94;--accent-soft:#e0eef8;--header:#122a3e;--header-soft:#bcd6ea;--header-line:#33566e}
+body.scheme-copper{--bg:#f4eee8;--accent:#b87333;--accent-dark:#96591f;--accent-soft:#f6e8da;--header:#2e2013;--header-soft:#ecd3b8;--header-line:#6e5233}
+body.scheme-purple{--bg:#f0ecf7;--accent:#7c3aed;--accent-dark:#6528c9;--accent-soft:#eee7fd;--header:#22133e;--header-soft:#d8c8f5;--header-line:#4c3370}
+body.scheme-red{--bg:#f6ecea;--accent:#c0392b;--accent-dark:#9c2b1f;--accent-soft:#fbe7e4;--header:#331512;--header-soft:#f0c4bc;--header-line:#703a33}
 .tpl-grid.list{grid-template-columns:1fr}
 .tpl-grid.list .thumb{display:none}
 .tpl-grid.list .tpl{flex-direction:row;justify-content:flex-start}
 .ctx-menu{position:fixed;z-index:80;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:190px}
 .ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
 .ctx-menu button:hover{background:var(--accent-soft)}
+.module{resize:both;overflow:auto;min-width:180px;min-height:64px}
+.module .module-body{font-size:calc(14px * var(--mod-scale,1))}
+.scheme-dots{display:inline-flex;gap:5px;align-items:center}
+.scheme-dots button{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.55);padding:0;cursor:pointer}
+.scheme-dots button.active{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 /* ---------- header ---------- */
 header.top{background:var(--header);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 header.top .brand{display:flex;align-items:center;gap:12px;min-width:0}
@@ -282,11 +287,13 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   <div class="top-actions">
     <span id="tpl-sync-status" style="color:#ffffff;font-size:12.5px;font-weight:600"></span>
     <button class="btn ghost-dark" id="theme-btn" type="button">🌙</button>
-    <select id="scheme-select" aria-label="Colour scheme" style="width:auto">
-      <option value="">Teal</option><option value="scheme-blue">Blue</option>
-      <option value="scheme-copper">Copper</option><option value="scheme-purple">Purple</option>
-      <option value="scheme-red">Red</option>
-    </select>
+    <span class="scheme-dots" id="scheme-dots" role="group" aria-label="Colour scheme">
+      <button type="button" data-scheme="" title="Teal" style="background:#0f766e"></button>
+      <button type="button" data-scheme="scheme-blue" title="Blue" style="background:#1d6fb8"></button>
+      <button type="button" data-scheme="scheme-copper" title="Copper" style="background:#b87333"></button>
+      <button type="button" data-scheme="scheme-purple" title="Purple" style="background:#7c3aed"></button>
+      <button type="button" data-scheme="scheme-red" title="Red" style="background:#c0392b"></button>
+    </span>
     <button class="btn ghost-dark" id="lock-btn" type="button">🔒 <span data-t="lock">Lock</span></button>
     <button class="btn ghost-dark" id="about-btn" type="button">ℹ <span data-t="about">About</span></button>
     <button class="btn ghost-dark" id="lang-btn" type="button">SL</button>
@@ -2726,19 +2733,36 @@ function applyTheme(){
   document.body.className=document.body.className.replace(/scheme-\w+/g,"").trim();
   if(scheme) document.body.classList.add(scheme);
   $("theme-btn").textContent=dark?"☀️":"🌙";
-  $("scheme-select").value=scheme;
+  document.querySelectorAll("#scheme-dots button").forEach(b=>b.classList.toggle("active",b.dataset.scheme===scheme));
 }
 $("theme-btn").addEventListener("click",()=>{
   const dark=!document.body.classList.contains("dark");
   try{ localStorage.setItem("zs_dark",dark?"1":"0"); }catch(e){}
   applyTheme();
 });
-$("scheme-select").addEventListener("change",e=>{
-  try{ localStorage.setItem("zs_scheme",e.target.value); }catch(err){}
+document.querySelectorAll("#scheme-dots button").forEach(b=>b.addEventListener("click",()=>{
+  try{ localStorage.setItem("zs_scheme",b.dataset.scheme); }catch(err){}
   applyTheme();
-});
+}));
 applyTheme();
 tplSyncLoad();
+(function moduleResize(){
+  let sizes={};
+  try{ sizes=JSON.parse(localStorage.getItem("zs_module_sizes")||"{}"); }catch(e){}
+  const ro=new ResizeObserver(entries=>{
+    for(const en of entries){
+      const mod=en.target, w=en.contentRect.width;
+      mod.style.setProperty("--mod-scale",Math.max(.72,Math.min(1.25,w/340)).toFixed(2));
+      if(mod.id&&w>0){ sizes[mod.id]={w:Math.round(mod.offsetWidth),h:Math.round(mod.offsetHeight)};
+        try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(e){} }
+    }
+  });
+  document.querySelectorAll(".module").forEach(mod=>{
+    const saved=sizes[mod.id];
+    if(saved){ mod.style.width=saved.w+"px"; mod.style.height=saved.h+"px"; }
+    ro.observe(mod);
+  });
+})();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
