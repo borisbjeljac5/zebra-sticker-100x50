@@ -920,8 +920,27 @@ function tplStore(){
     JSON.parse(localStorage.getItem("zs_templates")||"{}")); }
   catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false}; }
 }
+let tplSyncTimer=null;
 function tplSave(store){
   try{ localStorage.setItem("zs_templates",JSON.stringify(store)); }catch(e){}
+  if(location.protocol!=="http:"&&location.protocol!=="https:") return;
+  clearTimeout(tplSyncTimer);
+  tplSyncTimer=setTimeout(()=>{
+    fetch("/api/templates",{method:"PUT",headers:{"content-type":"application/json"},
+      body:JSON.stringify(store)}).catch(()=>{});
+  },600);
+}
+async function tplSyncLoad(){
+  if(location.protocol!=="http:"&&location.protocol!=="https:") return;
+  try{
+    const r=await fetch("/api/templates",{cache:"no-store"});
+    if(!r.ok) return;
+    const data=await r.json();
+    if(data&&typeof data==="object"){
+      try{ localStorage.setItem("zs_templates",JSON.stringify(data)); }catch(e){}
+      buildTemplates();
+    }
+  }catch(e){}
 }
 function allTemplates(){
   const store=tplStore();
@@ -2691,6 +2710,7 @@ $("theme-btn").addEventListener("click",()=>{
   const dark=!document.body.classList.contains("dark");
   try{ localStorage.setItem("zs_dark",dark?"1":"0"); }catch(e){}
   applyTheme();
+tplSyncLoad();
 });
 $("scheme-select").addEventListener("change",e=>{
   try{ localStorage.setItem("zs_scheme",e.target.value); }catch(err){}
