@@ -9,7 +9,7 @@
 <style>
 /*__FONTS_CSS__*/
 :root{
-  --bg:#eef1f4; --panel:#ffffff; --ink:#17202a; --muted:#64707d; --line:#d8dee5;
+  --bg:#e3efec; --panel:#ffffff; --ink:#17202a; --muted:#64707d; --line:#d8dee5;
   --accent:var(--accent); --accent-dark:#0b5a54; --accent-soft:#e2f2f0; --warn:#b45309;
   --radius:12px; --shadow:0 1px 3px rgba(20,30,40,.10),0 8px 24px rgba(20,30,40,.06);
 }
@@ -40,6 +40,8 @@ body.dark .tpl .thumb{border-color:#33414c}
 body.scheme-blue{--bg:#e9f0f6;--accent:#1d6fb8;--accent-dark:#155a94;--accent-soft:#e0eef8;--header:#122a3e;--header-soft:#bcd6ea;--header-line:#33566e}
 body.scheme-copper{--bg:#f4eee8;--accent:#b87333;--accent-dark:#96591f;--accent-soft:#f6e8da;--header:#2e2013;--header-soft:#ecd3b8;--header-line:#6e5233}
 body.scheme-purple{--bg:#f0ecf7;--accent:#7c3aed;--accent-dark:#6528c9;--accent-soft:#eee7fd;--header:#22133e;--header-soft:#d8c8f5;--header-line:#4c3370}
+body.dark.scheme-blue{--bg:#0e1620}body.dark.scheme-copper{--bg:#1a140e}
+body.dark.scheme-purple{--bg:#150f22}body.dark.scheme-red{--bg:#1c100e}
 body.scheme-red{--bg:#f6ecea;--accent:#c0392b;--accent-dark:#9c2b1f;--accent-soft:#fbe7e4;--header:#331512;--header-soft:#f0c4bc;--header-line:#703a33}
 .tpl-grid.list{grid-template-columns:1fr}
 .tpl-grid.list .thumb{display:none}
@@ -47,6 +49,8 @@ body.scheme-red{--bg:#f6ecea;--accent:#c0392b;--accent-dark:#9c2b1f;--accent-sof
 .ctx-menu{position:fixed;z-index:80;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:190px}
 .ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
 .ctx-menu button:hover{background:var(--accent-soft)}
+.module.narrow .grid2,.module.narrow .grid4{grid-template-columns:1fr}
+.module.narrow .tpl-grid{grid-template-columns:1fr}
 .module{resize:both;overflow:auto;min-width:180px;min-height:64px}
 .module .module-body{font-size:calc(14px * var(--mod-scale,1))}
 .scheme-dots{display:inline-flex;gap:5px;align-items:center}
@@ -2740,6 +2744,7 @@ tplSyncLoad();
   const ro=new ResizeObserver(entries=>{
     for(const en of entries){
       const mod=en.target, w=en.contentRect.width;
+      mod.classList.toggle("narrow",w<300);
       mod.style.setProperty("--mod-scale",Math.max(.72,Math.min(1.25,w/340)).toFixed(2));
       if(mod.id&&w>0){ sizes[mod.id]={w:Math.round(mod.offsetWidth),h:Math.round(mod.offsetHeight)};
         try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(e){} }
