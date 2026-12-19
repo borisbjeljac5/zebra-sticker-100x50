@@ -24,6 +24,12 @@ h1,h2,h3{margin:0}
 body.dark{--bg:#10161a;--panel:#1a2229;--ink:#e8eef2;--muted:#9fb0bc;--line:#33414c;--accent-soft:#173a36;--shadow:0 1px 3px rgba(0,0,0,.4)}
 body.dark input[type=text],body.dark input[type=number],body.dark select,body.dark textarea{background:#121a20;color:var(--ink)}
 body.dark .btn:hover{background:#232f38}
+body.dark .el-item,body.dark .icon-btn,body.dark .seg button,body.dark .mini-btn{background:#121a20;color:var(--ink)}
+body.dark .el-item.group-head{background:#173a36}
+body.dark .group-name:hover,body.dark .group-name:focus{background:#121a20}
+body.dark kbd{background:#232f38;border-color:#33414c;color:var(--ink)}
+body.dark .about-card,body.dark dialog{background:var(--panel);color:var(--ink)}
+body.dark .tpl .thumb{border-color:#33414c}
 #scheme-select{background:transparent;border:1px solid #3d5a5e;color:#e6f0ef;border-radius:9px;padding:7px 9px;font-weight:600}
 #scheme-select option{color:#17202a}
 body.scheme-blue{--accent:#1d6fb8;--accent-dark:#155a94;--accent-soft:#e0eef8}
@@ -257,6 +263,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </div>
   </div>
   <div class="top-actions">
+    <span id="tpl-sync-status" style="color:#b9d2cf;font-size:12.5px;font-weight:600"></span>
     <button class="btn ghost-dark" id="theme-btn" type="button">🌙</button>
     <select id="scheme-select" aria-label="Colour scheme" style="width:auto">
       <option value="">Teal</option><option value="scheme-blue">Blue</option>
@@ -296,7 +303,6 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 <button class="btn small" id="tpl-export" type="button">⬇</button>
 <button class="btn small" id="tpl-import" type="button">⬆</button>
 <input type="file" id="tpl-import-file" accept=".json,application/json" hidden>
-<span class="hint" id="tpl-sync-status"></span>
 </div>
 <div class="tpl-grid" id="templates"></div>
 <h2 data-t="myLabels" style="margin-top:16px">My labels (gLabels)</h2>
@@ -927,6 +933,7 @@ function tplSave(store){
 }
 async function tplSyncLoad(){
   if(location.protocol!=="http:"&&location.protocol!=="https:") return;
+  const st0=$("tpl-sync-status"); if(st0) st0.textContent="☁ …";
   try{
     const r=await fetch("/api/templates",{cache:"no-store"});
     const st=$("tpl-sync-status");
@@ -937,7 +944,7 @@ async function tplSyncLoad(){
       try{ localStorage.setItem("zs_templates",JSON.stringify(data)); }catch(e){}
       buildTemplates();
     }
-  }catch(e){}
+  }catch(e){ const st=$("tpl-sync-status"); if(st) st.textContent="☁ sync failed"; }
 }
 function allTemplates(){
   const store=tplStore();
