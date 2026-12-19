@@ -711,7 +711,7 @@ calHint:"Calibration shifts only the printed / exported sticker, not the preview
 version:"version",developer:"Developer",
 fontsNote:"Built-in fonts: Noto Sans, Noto Sans Condensed, Liberation Sans (open fonts, SIL OFL).",
 offlineNote:"Single file · no installation · no internet needed.",
-tplPlain:"Plain full label",tplQuick:"Quick big text",tplTitle:"Title + lines",tplWarn:"Warning header",tplName:"Name / room",
+tplPlain:"Plain full label",tplOsnovni:"Osnovni podatki",tplQuick:"Quick big text",tplTitle:"Title + lines",tplWarn:"Warning header",tplName:"Name / room",
 tplDate:"Date + note",tplCheck:"Checklist",tplTwo:"Two columns",tplBlank:"Blank",
 kindText:"Text",kindLine:"Line",kindRect:"Rectangle",kindEllipse:"Ellipse",
 overflow:"Text does not fit its box — it will be clipped. Make the box bigger or the text smaller.",
@@ -760,7 +760,7 @@ calHint:"Kalibracija zamakne samo natisnjeno / izvoženo nalepko, ne predogleda,
 version:"različica",developer:"Razvijalec",
 fontsNote:"Vgrajene pisave: Noto Sans, Noto Sans Condensed, Liberation Sans (odprte pisave, SIL OFL).",
 offlineNote:"Ena datoteka · brez namestitve · brez interneta.",
-tplPlain:"Prazna celotna nalepka",tplQuick:"Hitro veliko besedilo",tplTitle:"Naslov + vrstice",tplWarn:"Opozorilna glava",tplName:"Ime / soba",
+tplPlain:"Prazna celotna nalepka",tplOsnovni:"Osnovni podatki",tplQuick:"Hitro veliko besedilo",tplTitle:"Naslov + vrstice",tplWarn:"Opozorilna glava",tplName:"Ime / soba",
 tplDate:"Datum + opomba",tplCheck:"Kontrolni seznam",tplTwo:"Dva stolpca",tplBlank:"Prazno",
 kindText:"Besedilo",kindLine:"Črta",kindRect:"Pravokotnik",kindEllipse:"Elipsa",
 overflow:"Besedilo ne gre v svoj okvir — odrezano bo. Povečajte okvir ali zmanjšajte besedilo.",
@@ -814,7 +814,7 @@ function buildFontPicker(){
 function textEl(o){ return Object.assign({id:nextId(),type:"text",x:5,y:5,w:90,h:16,text:"Text",
   font:"Noto Sans",size:24,bold:false,italic:false,underline:false,strike:false,align:"center",
   valign:"middle",lineHeight:1.12,letterSpacing:0,uppercase:false,invert:false,autofit:true,
-  rotation:0,hidden:false,locked:false,name:"",group:null},o||{}); }
+  rotation:0,hidden:false,locked:false,name:"",group:null,placeholder:"",prefix:"",fieldFormat:""},o||{}); }
 function shapeEl(type,o){ return Object.assign({id:nextId(),type:type,x:10,y:22,w:80,h:type==="line"?2:16,
   stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false,locked:false,name:"",group:null,text:"",src:"",format:"CODE128"},o||{}); }
 function defaultState(){
@@ -845,6 +845,15 @@ function pruneSelection(){
 const TEMPLATES = [
  ["tplPlain",[[4,3,80,26]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
    elements:[textEl({x:3,y:3,w:94,h:44,text:"",size:28,align:"left",valign:"top",autofit:true})]})],
+ ["tplOsnovni",[[4,3,80,10],[4,15,44,6],[56,15,32,6],[4,23,70,6],[4,31,44,6],[56,31,32,6]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
+   elements:[
+     textEl({x:3,y:3,w:94,h:11,text:"",placeholder:"Ime in priimek",size:28,bold:true,uppercase:true,align:"left"}),
+     textEl({x:3,y:15,w:52,h:8,text:"",placeholder:"Datum rojstva",fieldFormat:"date",size:17,align:"left"}),
+     textEl({x:59,y:15,w:38,h:8,text:"",placeholder:"XXXX",prefix:"Soba: ",fieldFormat:"soba",size:17,align:"left"}),
+     textEl({x:3,y:24,w:94,h:8,text:"",placeholder:"XX XX XXX XXX XXX",prefix:"EMŠO: ",fieldFormat:"emso",size:17,align:"left"}),
+     textEl({x:3,y:33,w:52,h:8,text:"",placeholder:"XXX XXX XXX",prefix:"KZZ: ",fieldFormat:"kzz",size:17,align:"left"}),
+     textEl({x:59,y:33,w:38,h:8,text:"",placeholder:"Tel. številka",prefix:"Tel.: ",fieldFormat:"tel",size:17,align:"left"})
+   ]})],
  ["tplQuick",[[12,10,64,12],[30,27,28,5]],()=>({border:{style:"none",width:0.5,inset:2,radius:2.5},
    elements:[textEl({x:5,y:8,w:90,h:34,text:"Type your text here",size:36,bold:true})]})],
  ["tplTitle",[[14,5,60,8],[10,17,68,4],[10,24,52,4]],()=>({border:{style:"none",width:0.5,inset:2,radius:0},
@@ -967,11 +976,15 @@ function fontString(el,sizePt,pxPerMm){
   return (el.italic?"italic ":"")+(el.bold?"700 ":"400 ")+px+"px \""+el.font+"\",\"Noto Sans\",sans-serif";
 }
 /* Wrap el.text into lines at a given size. Returns {lines:[{text,widthMm}],heightMm,lineMm} */
+let previewMode=false;
 function layoutText(ctx,el,sizePt,pxPerMm){
   ctx.font=fontString(el,sizePt,pxPerMm);
   try{ ctx.letterSpacing=(el.letterSpacing*pxPerMm)+"px"; }catch(e){}
   const maxW=Math.max(4,el.w-2); /* 1 mm padding each side */
-  const raw=expandVars(el.text);
+  let raw=expandVars(el.text);
+  if(el.placeholder!==undefined&&(el.placeholder||el.prefix)){
+    raw=(el.prefix||"")+(raw||(previewMode?el.placeholder:""));
+  }
   const src=el.uppercase?raw.toLocaleUpperCase("sl-SI"):raw;
   const lines=[];
   for(const para of src.split("\n")){
@@ -1051,7 +1064,8 @@ function drawTextEl(ctx,el,px){
   ctx.save();
   ctx.beginPath(); ctx.rect(el.x*px,el.y*px,el.w*px,el.h*px); ctx.clip();
   if(el.invert){ ctx.fillStyle="#000"; ctx.fillRect(el.x*px,el.y*px,el.w*px,el.h*px); }
-  ctx.fillStyle=el.invert?"#fff":"#000";
+  else if(previewMode&&(el.placeholder||el.prefix)){ ctx.fillStyle="rgba(0,0,0,0.13)"; ctx.fillRect(el.x*px,el.y*px,el.w*px,el.h*px); }
+  ctx.fillStyle=el.invert?"#fff":(previewMode&&el.placeholder&&!el.text?"#6b7280":"#000");
   ctx.strokeStyle=el.invert?"#fff":"#000";
   ctx.font=fontString(el,size,px);
   try{ ctx.letterSpacing=(el.letterSpacing*px)+"px"; }catch(e){}
@@ -1154,6 +1168,7 @@ function drawLabel(ctx,px,opts){
   ctx.fillStyle="#fff";
   ctx.fillRect(0,0,LABEL_W*px,LABEL_H*px);
   if(opts.output) ctx.translate(state.offsetX*px,state.offsetY*px);
+  previewMode=!!opts.guides;
   drawBorder(ctx,px,!opts.output);
   for(const el of state.elements){
     if(el.hidden) continue;
@@ -1383,6 +1398,7 @@ function syncProps(){
   if(!el) return;
   if(isText){
     if(document.activeElement!==$("p-text")) $("p-text").value=el.text;
+    $("p-text").placeholder=el.placeholder||"";
     $("p-font").value=el.font;
     $("p-size").value=el.size; $("p-size-range").value=clamp(el.size,6,96);
     $("p-bold").classList.toggle("active",el.bold);
@@ -1431,7 +1447,17 @@ function changed(){ commit(); drawPreview(); }
 function changedList(){ commit(); renderElList(); drawPreview(); }
 
 /* text props events */
-$("p-text").addEventListener("input",e=>{ const el=sel(); if(el&&(el.type==="text"||el.type==="barcode"||el.type==="qr"||el.type==="rfid")){ el.text=e.target.value; changed(); renderElList(); } });
+function formatField(kind,v){
+  const d=v.replace(/\D/g,"");
+  const group=(digits,sizes,sep)=>{ let out=[],i=0; for(const n of sizes){ if(i>=digits.length) break; out.push(digits.slice(i,i+n)); i+=n; } return out.join(sep); };
+  if(kind==="date") return group(d.slice(0,8),[2,2,4],".");
+  if(kind==="emso") return group(d.slice(0,13),[2,2,3,3,3]," ");
+  if(kind==="kzz") return group(d.slice(0,9),[3,3,3]," ");
+  if(kind==="soba") return d.slice(0,4);
+  if(kind==="tel") return v.replace(/[^0-9+ ]/g,"").slice(0,16);
+  return v;
+}
+$("p-text").addEventListener("input",e=>{ const el=sel(); if(el&&(el.type==="text"||el.type==="barcode"||el.type==="qr"||el.type==="rfid")){ el.text=el.fieldFormat?formatField(el.fieldFormat,e.target.value):e.target.value; if(el.fieldFormat) e.target.value=el.text; changed(); renderElList(); } });
 $("p-barformat").addEventListener("change",e=>{ const el=sel(); if(el&&el.type==="barcode"){ el.format=e.target.value; changed(); } });
 $("p-font").addEventListener("change",e=>{ const el=sel(); if(el){ el.font=e.target.value; changed(); } });
 function setSize(v){ const el=sel(); if(!el) return; el.size=clamp(Number(v)||12,5,200);
