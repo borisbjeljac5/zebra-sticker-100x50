@@ -24,6 +24,8 @@ h1,h2,h3{margin:0}
 body.dark{--bg:#10161a;--panel:#1a2229;--ink:#e8eef2;--muted:#9fb0bc;--line:#33414c;--accent-soft:#173a36;--shadow:0 1px 3px rgba(0,0,0,.4)}
 body.dark input[type=text],body.dark input[type=number],body.dark select,body.dark textarea{background:#121a20;color:var(--ink)}
 body.dark .btn:hover{background:#232f38}
+#scheme-select{background:transparent;border:1px solid #3d5a5e;color:#e6f0ef;border-radius:9px;padding:7px 9px;font-weight:600}
+#scheme-select option{color:#17202a}
 body.scheme-blue{--accent:#1d6fb8;--accent-dark:#155a94;--accent-soft:#e0eef8}
 body.scheme-copper{--accent:#b87333;--accent-dark:#96591f;--accent-soft:#f6e8da}
 body.scheme-purple{--accent:#7c3aed;--accent-dark:#6528c9;--accent-soft:#eee7fd}
@@ -83,7 +85,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 
 /* templates + elements */
 .tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tpl{border:1px solid var(--line);background:#fbfcfd;border-radius:9px;padding:8px;text-align:left}
+.tpl{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px;text-align:left}
 .tpl:hover{border-color:var(--accent);background:var(--accent-soft)}
 .tpl .thumb{height:34px;background:#fff;border:1px solid #c9d2db;border-radius:3px;margin-bottom:6px;position:relative;overflow:hidden}
 .tpl .name{font-size:12px;font-weight:700;line-height:1.25}
@@ -196,7 +198,7 @@ canvas#label{display:block;width:100%;height:auto;background:#fff;border-radius:
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .symbols{display:flex;flex-wrap:wrap;gap:5px}
-.symbols button{border:1px solid var(--line);background:#fbfcfd;border-radius:7px;min-width:32px;height:30px;font-size:15px;padding:0 6px}
+.symbols button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;min-width:32px;height:30px;font-size:15px;padding:0 6px}
 .symbols button:hover{border-color:var(--accent)}
 details.help{margin-top:14px}
 details.help summary{cursor:pointer;font-weight:700;padding:6px 0}
