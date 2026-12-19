@@ -306,6 +306,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 <button class="btn small" id="tpl-export" type="button">⬇</button>
 <button class="btn small" id="tpl-import" type="button">⬆</button>
 <input type="file" id="tpl-import-file" accept=".json,application/json" hidden>
+<span class="hint" id="tpl-sync-status"></span>
 </div>
 <div class="tpl-grid" id="templates"></div>
 <h2 data-t="myLabels" style="margin-top:16px">My labels (gLabels)</h2>
@@ -925,16 +926,22 @@ function tplSave(store){
   try{ localStorage.setItem("zs_templates",JSON.stringify(store)); }catch(e){}
   if(location.protocol!=="http:"&&location.protocol!=="https:") return;
   clearTimeout(tplSyncTimer);
-  tplSyncTimer=setTimeout(()=>{
-    fetch("/api/templates",{method:"PUT",headers:{"content-type":"application/json"},
-      body:JSON.stringify(store)}).catch(()=>{});
+  tplSyncTimer=setTimeout(async()=>{
+    const st=$("tpl-sync-status");
+    try{
+      const r=await fetch("/api/templates",{method:"PUT",headers:{"content-type":"application/json"},
+        body:JSON.stringify(store)});
+      if(st) st.textContent=r.ok?"☁ synced":"☁ sync error "+r.status;
+    }catch(e){ if(st) st.textContent="☁ offline"; }
   },600);
 }
 async function tplSyncLoad(){
   if(location.protocol!=="http:"&&location.protocol!=="https:") return;
   try{
     const r=await fetch("/api/templates",{cache:"no-store"});
-    if(!r.ok) return;
+    const st=$("tpl-sync-status");
+    if(!r.ok){ if(st) st.textContent="☁ sync error "+r.status; return; }
+    if(st) st.textContent="☁ synced";
     const data=await r.json();
     if(data&&typeof data==="object"){
       try{ localStorage.setItem("zs_templates",JSON.stringify(data)); }catch(e){}
