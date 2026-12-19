@@ -959,8 +959,8 @@ function glabelBuild(t){
       /* Predaja sluzbe document line spacing measured from PDF: 5.16 mm.
          13 pt x 1.125 line height = 5.16 mm per item. */
       for(const el of els) if(el.type==="text"){ el.size=13; el.lineHeight=1.125; }
-      els.push(shapeEl("line",{x:3,y:1.6,w:94,h:0.2,stroke:0.18}));
-      els.push(shapeEl("line",{x:3,y:6.76,w:94,h:0.2,stroke:0.18}));
+      els.push(shapeEl("line",{x:93.4,y:3,w:0.2,h:44,stroke:0.18}));
+      els.push(shapeEl("line",{x:88.24,y:3,w:0.2,h:44,stroke:0.18}));
     }
     return {border:Object.assign({},t.border),elements:els};
   };
