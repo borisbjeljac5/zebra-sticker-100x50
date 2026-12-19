@@ -33,6 +33,19 @@ button{cursor:pointer}
 h1,h2,h3{margin:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
+body.dark{--bg:#10161a;--panel:#1a2229;--ink:#e8eef2;--muted:#9fb0bc;--line:#33414c;--accent-soft:#173a36;--shadow:0 1px 3px rgba(0,0,0,.4)}
+body.dark input[type=text],body.dark input[type=number],body.dark select,body.dark textarea{background:#121a20;color:var(--ink)}
+body.dark .btn:hover{background:#232f38}
+body.scheme-blue{--accent:#1d6fb8;--accent-dark:#155a94;--accent-soft:#e0eef8}
+body.scheme-copper{--accent:#b87333;--accent-dark:#96591f;--accent-soft:#f6e8da}
+body.scheme-purple{--accent:#7c3aed;--accent-dark:#6528c9;--accent-soft:#eee7fd}
+body.scheme-red{--accent:#c0392b;--accent-dark:#9c2b1f;--accent-soft:#fbe7e4}
+.tpl-grid.list{grid-template-columns:1fr}
+.tpl-grid.list .thumb{display:none}
+.tpl-grid.list .tpl{flex-direction:row;justify-content:flex-start}
+.ctx-menu{position:fixed;z-index:80;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:190px}
+.ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
+.ctx-menu button:hover{background:var(--accent-soft)}
 /* ---------- header ---------- */
 header.top{background:#132a2e;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 header.top .brand{display:flex;align-items:center;gap:12px;min-width:0}
@@ -254,6 +267,12 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </div>
   </div>
   <div class="top-actions">
+    <button class="btn ghost-dark" id="theme-btn" type="button">🌙</button>
+    <select id="scheme-select" aria-label="Colour scheme" style="width:auto">
+      <option value="">Teal</option><option value="scheme-blue">Blue</option>
+      <option value="scheme-copper">Copper</option><option value="scheme-purple">Purple</option>
+      <option value="scheme-red">Red</option>
+    </select>
     <button class="btn ghost-dark" id="lock-btn" type="button">🔒 <span data-t="lock">Lock</span></button>
     <button class="btn ghost-dark" id="about-btn" type="button">ℹ <span data-t="about">About</span></button>
     <button class="btn ghost-dark" id="lang-btn" type="button">SL</button>
@@ -281,6 +300,13 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     <section class="panel module" id="mod-templates" data-module>
       <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="templates">Templates</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
       <div class="module-body">
+<div class="row" style="margin-bottom:8px">
+<button class="btn small" id="save-template" type="button">💾 <span data-t="saveTemplate">Save as template</span></button>
+<button class="btn small" id="tpl-view" type="button">☰</button>
+<button class="btn small" id="tpl-export" type="button">⬇</button>
+<button class="btn small" id="tpl-import" type="button">⬆</button>
+<input type="file" id="tpl-import-file" accept=".json,application/json" hidden>
+</div>
 <div class="tpl-grid" id="templates"></div>
 <h2 data-t="myLabels" style="margin-top:16px">My labels (gLabels)</h2>
 <div class="tpl-grid" id="my-templates"></div>
@@ -301,6 +327,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <button class="btn small" id="add-image" type="button">＋ <span data-t="addImage">Image / logo</span></button>
       <button class="btn small" id="add-rfid" type="button">＋ RFID</button>
       <button class="btn small" id="add-gs1" type="button">＋ GS1-128</button>
+      <button class="btn small" id="add-field" type="button">＋ <span data-t="addField">Field box…</span></button>
       <input type="file" id="image-file" accept="image/*" hidden>
     </div>
     <div class="row" style="margin-top:8px">
@@ -682,7 +709,7 @@ const nextId = ()=>"e"+(uid++)+"_"+Date.now().toString(36);
 /* ---------------- i18n ---------------- */
 const I18N = {
 en:{subtitle:"Quick text stickers for the Zebra ZD220 · works offline",undo:"Undo",redo:"Redo",copies:"Copies",print:"Print",
-templates:"Templates",myLabels:"My labels (gLabels)",elements:"Layers",addText:"Text",addTextbox:"Add text box",addBarcode:"Barcode",addImage:"Image / logo",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
+templates:"Templates",saveTemplate:"Save as template",myLabels:"My labels (gLabels)",elements:"Layers",addText:"Text",addTextbox:"Add text box",addField:"Field box…",addBarcode:"Barcode",addImage:"Image / logo",addLine:"Line",addRect:"Rectangle",addEllipse:"Ellipse",
 dragHint:"Drag on empty sticker area to select several elements, or Ctrl/Shift-click them. Drag layers to reorder, double-click a layer to rename it.",groupEls:"Group selected",ungroupEls:"Ungroup",
 savedDesigns:"Saved designs",designName:"Design name",save:"Save",exportFile:"Export file",importFile:"Import",
 openSaved:"Open saved design",deleteSaved:"Delete saved design",
@@ -731,7 +758,7 @@ grouped:"Blocks grouped. Drag the block header to move them together, ⊟ ungrou
 pickGroup:"Now click the header of another block to group them together. Esc cancels.",
 aboutInquiries:"For inquiries or questions about this software, contact the developer by email."},
 sl:{subtitle:"Hitre nalepke z besedilom za Zebra ZD220 · deluje brez interneta",undo:"Razveljavi",redo:"Uveljavi",copies:"Kopije",print:"Natisni",
-templates:"Predloge",myLabels:"Moje nalepke (gLabels)",elements:"Plasti",addText:"Besedilo",addTextbox:"Dodaj besedilno polje",addBarcode:"Črtna koda",addImage:"Slika / logotip",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
+templates:"Predloge",saveTemplate:"Shrani kot predlogo",myLabels:"Moje nalepke (gLabels)",elements:"Plasti",addText:"Besedilo",addTextbox:"Dodaj besedilno polje",addField:"Polje…",addBarcode:"Črtna koda",addImage:"Slika / logotip",addLine:"Črta",addRect:"Pravokotnik",addEllipse:"Elipsa",
 dragHint:"Povleci po praznem delu nalepke za izbor več elementov ali jih klikaj s Ctrl/Shift. Plasti povleci za preureditev, dvoklik za preimenovanje.",groupEls:"Združi izbrane",ungroupEls:"Razdruži",
 savedDesigns:"Shranjeni načrti",designName:"Ime načrta",save:"Shrani",exportFile:"Izvozi datoteko",importFile:"Uvozi",
 openSaved:"Odpri shranjen načrt",deleteSaved:"Izbriši shranjen načrt",
@@ -886,50 +913,147 @@ function glabelBuild(t){
           bold:e.bold,italic:e.italic,underline:e.underline,align:e.align,valign:e.valign,
           lineHeight:e.lineHeight,autofit:false,rotation:e.rotation}))});
 }
-function renderTemplates(box,list){
+/* ---- template manager: user templates, rename/delete/duplicate/reorder,
+   persisted locally and exportable/importable as one JSON file ---- */
+function tplStore(){
+  try{ return Object.assign({user:[],renamed:{},deleted:[],order:[],listView:false},
+    JSON.parse(localStorage.getItem("zs_templates")||"{}")); }
+  catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false}; }
+}
+function tplSave(store){
+  try{ localStorage.setItem("zs_templates",JSON.stringify(store)); }catch(e){}
+}
+function allTemplates(){
+  const store=tplStore();
+  const items=[];
+  for(const [key,bars,build] of TEMPLATES)
+    items.push({id:"b:"+key,section:"main",name:store.renamed["b:"+key]||t(key),bars:bars,build:build});
+  for(const g of GLABEL_TEMPLATES)
+    items.push({id:"g:"+g.name,section:"my",name:store.renamed["g:"+g.name]||g.name,bars:g.bars,build:glabelBuild(g)});
+  for(const u of store.user)
+    items.push({id:u.id,section:"main",name:u.name,bars:u.bars||[[4,3,80,10],[4,17,60,5]],
+      build:()=>JSON.parse(JSON.stringify(u.design))});
+  const alive=items.filter(i=>!store.deleted.includes(i.id));
+  const rank=id=>{ const i=store.order.indexOf(id); return i<0?9999:i; };
+  return alive.sort((a,b)=>rank(a.id)-rank(b.id));
+}
+let editingTplId=null;
+function applyTemplateItem(item){
+  const keep={name:state.name,copies:state.copies,dpi:state.dpi,threshold:state.threshold,
+              bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
+  const made=item.build();
+  if(made.elements.length){
+    let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+    for(const el of made.elements) for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1]]){
+      const c=elCorner(el,fx,fy);
+      x1=Math.min(x1,c.x); y1=Math.min(y1,c.y); x2=Math.max(x2,c.x); y2=Math.max(y2,c.y);
+    }
+    const scale=Math.min(1,94/Math.max(1,x2-x1),44/Math.max(1,y2-y1));
+    const dx=3-x1*scale+(94-(x2-x1)*scale)/2, dy=3-y1*scale+(44-(y2-y1)*scale)/2;
+    if(scale<1||x1<3||y1<3||x2>97||y2>47){
+      for(const el of made.elements){
+        el.x=round1(el.x*scale+dx); el.y=round1(el.y*scale+dy);
+        el.w=round1(el.w*scale); el.h=round1(el.h*scale);
+        if(el.type==="text") el.size=Math.max(5,round1(el.size*scale));
+        if(el.stroke) el.stroke=Math.max(0.1,round1(el.stroke*scale));
+      }
+    }
+  }
+  state=Object.assign({v:1},keep,made);
+  state.elements=state.elements.map(el=>el.type==="text"
+    ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
+  setSelection(state.elements.length?[state.elements[0].id]:[]); state.groups={};
+  commit(); syncAll();
+  const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
+}
+function currentDesign(){
+  return {border:JSON.parse(JSON.stringify(state.border)),
+          elements:JSON.parse(JSON.stringify(state.elements))};
+}
+function saveAsTemplate(existingId){
+  const store=tplStore();
+  let name=prompt("Template name:","");
+  if(name===null) return;
+  name=name.trim()||("Predloga "+(store.user.length+1));
+  if(existingId&&existingId.startsWith("u:")){
+    const u=store.user.find(x=>x.id===existingId);
+    if(u){ u.name=name; u.design=currentDesign(); }
+  }else{
+    store.user.push({id:"u:"+Date.now(),name:name,design:currentDesign()});
+  }
+  tplSave(store); buildTemplates(); toast(name);
+}
+function tplContextMenu(ev,item){
+  ev.preventDefault();
+  document.querySelectorAll(".ctx-menu").forEach(m=>m.remove());
+  const menu=document.createElement("div"); menu.className="ctx-menu";
+  menu.style.left=Math.min(ev.clientX,innerWidth-210)+"px";
+  menu.style.top=Math.min(ev.clientY,innerHeight-240)+"px";
+  const add=(label,fn)=>{ const b=document.createElement("button"); b.type="button";
+    b.textContent=label; b.addEventListener("click",()=>{ menu.remove(); fn(); }); menu.appendChild(b); };
+  add("✏️ Edit template",()=>{ editingTplId=item.id; applyTemplateItem(item);
+    toast("Editing: "+item.name+" — right-click template → Save changes"); });
+  add("💾 Save changes to this template",()=>{
+    if(item.id.startsWith("u:")) saveAsTemplate(item.id);
+    else { const store=tplStore();
+      store.user.push({id:"u:"+Date.now(),name:item.name+" (moja)",design:currentDesign()});
+      tplSave(store); buildTemplates(); }
+  });
+  add("⧉ Duplicate",()=>{
+    const store=tplStore();
+    store.user.push({id:"u:"+Date.now(),name:item.name+" kopija",
+      design:JSON.parse(JSON.stringify(item.build()))});
+    tplSave(store); buildTemplates();
+  });
+  add("🏷 Rename",()=>{
+    const name=prompt("Template name:",item.name);
+    if(name===null) return;
+    const store=tplStore(); const clean=name.trim()||item.name;
+    if(item.id.startsWith("u:")){ const u=store.user.find(x=>x.id===item.id); if(u) u.name=clean; }
+    else store.renamed[item.id]=clean;
+    tplSave(store); buildTemplates();
+  });
+  add("🗑 Delete",()=>{
+    if(!confirm("Delete template "+item.name+"?")) return;
+    const store=tplStore();
+    if(item.id.startsWith("u:")) store.user=store.user.filter(x=>x.id!==item.id);
+    else if(!store.deleted.includes(item.id)) store.deleted.push(item.id);
+    tplSave(store); buildTemplates();
+  });
+  document.body.appendChild(menu);
+  setTimeout(()=>document.addEventListener("click",()=>menu.remove(),{once:true}),10);
+}
+function renderTemplates(box,items){
   box.innerHTML="";
-  for(const [key,bars,build] of list){
+  box.classList.toggle("list",!!tplStore().listView);
+  for(const item of items){
     const b=document.createElement("button"); b.type="button"; b.className="tpl";
+    b.draggable=true; b.dataset.tplId=item.id;
     const thumb=document.createElement("div"); thumb.className="thumb";
-    for(const [x,y,w,h] of bars){ const i=document.createElement("i");
+    for(const [x,y,w,h] of item.bars){ const i=document.createElement("i");
       i.style.left=x+"%"; i.style.top=(y/34*100)+"%"; i.style.width=w+"%"; i.style.height=Math.max(2,h/34*100)+"%";
       if(h<=5) i.className="light"; thumb.appendChild(i); }
-    const n=document.createElement("div"); n.className="name"; n.textContent=key.startsWith("!")?key.slice(1):t(key);
+    const n=document.createElement("div"); n.className="name"; n.textContent=item.name;
     b.append(thumb,n);
-    b.addEventListener("click",()=>{
-      const keep={name:state.name,copies:state.copies,dpi:state.dpi,threshold:state.threshold,
-                  bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
-      const made=build();
-      /* every template fits inside the red 3 mm safety margin */
-      if(made.elements.length){
-        let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
-        for(const el of made.elements) for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1]]){
-          const c=elCorner(el,fx,fy);
-          x1=Math.min(x1,c.x); y1=Math.min(y1,c.y); x2=Math.max(x2,c.x); y2=Math.max(y2,c.y);
-        }
-        const scale=Math.min(1,94/Math.max(1,x2-x1),44/Math.max(1,y2-y1));
-        const dx=3-x1*scale+(94-(x2-x1)*scale)/2, dy=3-y1*scale+(44-(y2-y1)*scale)/2;
-        if(scale<1||x1<3||y1<3||x2>97||y2>47){
-          for(const el of made.elements){
-            el.x=round1(el.x*scale+dx); el.y=round1(el.y*scale+dy);
-            el.w=round1(el.w*scale); el.h=round1(el.h*scale);
-            if(el.type==="text") el.size=Math.max(5,round1(el.size*scale));
-            if(el.stroke) el.stroke=Math.max(0.1,round1(el.stroke*scale));
-          }
-        }
-      }
-      state=Object.assign({v:1},keep,made);
-      setSelection(state.elements.length?[state.elements[0].id]:[]); state.groups={};
-      commit(); syncAll();
-      const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
+    b.addEventListener("click",()=>applyTemplateItem(item));
+    b.addEventListener("contextmenu",ev=>tplContextMenu(ev,item));
+    b.addEventListener("dragstart",ev=>ev.dataTransfer.setData("text/tpl",item.id));
+    b.addEventListener("dragover",ev=>ev.preventDefault());
+    b.addEventListener("drop",ev=>{
+      ev.preventDefault();
+      const from=ev.dataTransfer.getData("text/tpl");
+      if(!from||from===item.id) return;
+      const ids=allTemplates().map(i=>i.id).filter(id=>id!==from);
+      ids.splice(ids.indexOf(item.id),0,from);
+      const store=tplStore(); store.order=ids; tplSave(store); buildTemplates();
     });
     box.appendChild(b);
   }
 }
 function buildTemplates(){
-  renderTemplates($("templates"),TEMPLATES);
-  renderTemplates($("my-templates"),
-    GLABEL_TEMPLATES.map(t=>["!"+t.name,t.bars,glabelBuild(t)]));
+  const items=allTemplates();
+  renderTemplates($("templates"),items.filter(i=>i.section==="main"));
+  renderTemplates($("my-templates"),items.filter(i=>i.section==="my"));
 }
 
 /* ---------------- text layout ---------------- */
@@ -2514,6 +2638,65 @@ $("lock-btn").addEventListener("click",()=>{
   if(location.protocol==="http:"||location.protocol==="https:") location.href="/__logout";
   else toast("Lock works on the hosted site (zebralab)");
 });
+
+/* ---------------- template toolbar, fields, theme ---------------- */
+$("save-template").addEventListener("click",()=>saveAsTemplate(editingTplId));
+$("tpl-view").addEventListener("click",()=>{
+  const store=tplStore(); store.listView=!store.listView; tplSave(store); buildTemplates();
+});
+$("tpl-export").addEventListener("click",()=>{
+  download(new Blob([JSON.stringify(tplStore(),null,2)],{type:"application/json"}),
+    "zebra-templates.json");
+});
+$("tpl-import").addEventListener("click",()=>$("tpl-import-file").click());
+$("tpl-import-file").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(txt=>{ try{ tplSave(JSON.parse(txt)); buildTemplates(); toast("Templates imported"); }
+    catch(err){ toast("Import failed"); } });
+  e.target.value="";
+});
+const FIELD_KINDS={
+  "1":{label:"Ime in priimek",placeholder:"Ime in priimek",prefix:"",fieldFormat:"",size:24,bold:true,uppercase:true,w:80},
+  "2":{label:"Datum rojstva",placeholder:"Datum rojstva",prefix:"",fieldFormat:"date",size:17,w:52},
+  "3":{label:"EMŠO",placeholder:"XX XX XXX XXX XXX",prefix:"EMŠO: ",fieldFormat:"emso",size:17,w:80},
+  "4":{label:"KZZ",placeholder:"XXX XXX XXX",prefix:"KZZ: ",fieldFormat:"kzz",size:17,w:52},
+  "5":{label:"Soba",placeholder:"XXXX",prefix:"Soba: ",fieldFormat:"soba",size:17,w:38},
+  "6":{label:"Tel.",placeholder:"Tel. številka",prefix:"Tel.: ",fieldFormat:"tel",size:17,w:44}
+};
+$("add-field").addEventListener("click",()=>{
+  const pick=prompt("Field box:\n1 Ime in priimek\n2 Datum rojstva\n3 EMŠO\n4 KZZ\n5 Soba\n6 Tel.\n7 Custom…","1");
+  if(pick===null) return;
+  let spec=FIELD_KINDS[pick.trim()];
+  if(!spec){
+    const label=prompt("Field name (placeholder):","Polje");
+    if(label===null) return;
+    const prefix=prompt("Printed prefix (empty = none):","");
+    spec={label:label,placeholder:label,prefix:prefix||"",fieldFormat:"",size:17,w:60};
+  }
+  addEl(textEl({x:10,y:20,w:spec.w,h:9,text:"",placeholder:spec.placeholder,
+    prefix:spec.prefix,fieldFormat:spec.fieldFormat,size:spec.size,
+    bold:!!spec.bold,uppercase:!!spec.uppercase,align:"left"}));
+  const ta=$("p-text"); ta.focus();
+});
+function applyTheme(){
+  let dark=false,scheme="";
+  try{ dark=localStorage.getItem("zs_dark")==="1"; scheme=localStorage.getItem("zs_scheme")||""; }catch(e){}
+  document.body.classList.toggle("dark",dark);
+  document.body.className=document.body.className.replace(/scheme-\w+/g,"").trim();
+  if(scheme) document.body.classList.add(scheme);
+  $("theme-btn").textContent=dark?"☀️":"🌙";
+  $("scheme-select").value=scheme;
+}
+$("theme-btn").addEventListener("click",()=>{
+  const dark=!document.body.classList.contains("dark");
+  try{ localStorage.setItem("zs_dark",dark?"1":"0"); }catch(e){}
+  applyTheme();
+});
+$("scheme-select").addEventListener("change",e=>{
+  try{ localStorage.setItem("zs_scheme",e.target.value); }catch(err){}
+  applyTheme();
+});
+applyTheme();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
