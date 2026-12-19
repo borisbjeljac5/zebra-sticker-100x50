@@ -178,7 +178,7 @@ body.picking-group .module:not(.pick-source) .module-head{cursor:pointer}
 .dragging-item{position:fixed!important;z-index:80;pointer-events:none;margin:0;
   box-shadow:0 16px 44px rgba(15,35,40,.35);opacity:.97}
 .drop-placeholder{border:2px dashed var(--accent);border-radius:var(--radius);
-  background:rgba(15,118,110,.07);flex:none}
+  background:var(--accent-soft);flex:none}
 body.dragging-module .drop-zone{outline:2px dashed #a9c6c2;outline-offset:4px}
 body.dragging-module .under-zone{min-height:64px}
 body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
@@ -203,7 +203,7 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .ruler-y i{position:absolute;right:0;height:1px;width:6px;background:#93a3b1}
 .ruler-y i.major{width:10px}
 .ruler-y b{position:absolute;right:11px;transform:translateY(-50%);font-weight:600}
-.marquee{position:absolute;border:1.5px dashed var(--accent);background:rgba(15,118,110,.12);z-index:6;pointer-events:none}
+.marquee{position:absolute;border:1.5px dashed var(--accent);background:var(--accent-soft);opacity:.75;z-index:6;pointer-events:none}
 .el-item .lock-ic{flex:none}
 .el-item.grouped{margin-left:16px;width:calc(100% - 16px)}
 .el-item.group-head{background:var(--accent-soft);font-weight:700}
@@ -1159,6 +1159,7 @@ function fontString(el,sizePt,pxPerMm){
 }
 /* Wrap el.text into lines at a given size. Returns {lines:[{text,widthMm}],heightMm,lineMm} */
 let previewMode=false;
+function accentColor(){ return getComputedStyle(document.body).getPropertyValue('--accent').trim()||'#0f766e'; }
 function layoutText(ctx,el,sizePt,pxPerMm){
   ctx.font=fontString(el,sizePt,pxPerMm);
   try{ ctx.letterSpacing=(el.letterSpacing*pxPerMm)+"px"; }catch(e){}
@@ -1224,7 +1225,7 @@ function drawBorder(ctx,px,guide){
   const radius=(b.style==="rounded"||b.style==="dashed"||b.style==="dotted")?b.radius:Math.min(b.radius,2);
   ctx.save();
   const guideOnly=guide && !(b.width>0);
-  ctx.strokeStyle=guideOnly?"rgba(15,118,110,.55)":"#000"; ctx.fillStyle="#000";
+  ctx.strokeStyle=guideOnly?accentColor():"#000"; ctx.fillStyle="#000";
   if(guideOnly) ctx.setLineDash([5,4]);
   ctx.lineWidth=(guideOnly?0.25:(b.style==="thick"?Math.max(b.width,1.6):b.width))*px;
   if(b.style==="dashed") ctx.setLineDash([2.4*px,1.6*px]);
@@ -1365,7 +1366,7 @@ function drawLabel(ctx,px,opts){
   ctx.restore();
   if(opts.guides){
     if($("show-grid").checked){
-      ctx.save(); ctx.strokeStyle="rgba(15,118,110,.13)"; ctx.lineWidth=1;
+      ctx.save(); ctx.strokeStyle=accentColor(); ctx.globalAlpha=.18; ctx.lineWidth=1;
       for(let x=5;x<LABEL_W;x+=5){ ctx.beginPath(); ctx.moveTo(x*px,0); ctx.lineTo(x*px,LABEL_H*px); ctx.stroke(); }
       for(let y=5;y<LABEL_H;y+=5){ ctx.beginPath(); ctx.moveTo(0,y*px); ctx.lineTo(LABEL_W*px,y*px); ctx.stroke(); }
       ctx.restore();
@@ -1381,7 +1382,7 @@ function drawLabel(ctx,px,opts){
         const cx=(el.x+el.w/2)*px, cy=(el.y+el.h/2)*px;
         ctx.translate(cx,cy); ctx.rotate(el.rotation*Math.PI/180); ctx.translate(-cx,-cy);
       }
-      ctx.strokeStyle=el.locked?"#b45309":"#0f766e"; ctx.lineWidth=el.id===selectedId?2:1.4;
+      ctx.strokeStyle=el.locked?"#b45309":accentColor(); ctx.lineWidth=el.id===selectedId?2:1.4;
       ctx.setLineDash(el.locked?[6,4]:[]);
       ctx.strokeRect(el.x*px,el.y*px,el.w*px,el.h*px);
       ctx.restore();
