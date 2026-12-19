@@ -945,6 +945,7 @@ async function tplSyncLoad(){
     if(!r.ok){ if(st) st.textContent="☁ sync error "+r.status; return; }
     if(st) st.textContent="☁ synced";
     const data=await r.json();
+    if(data===null){ tplSave(tplStore()); return; }
     if(data&&typeof data==="object"){
       try{ localStorage.setItem("zs_templates",JSON.stringify(data)); }catch(e){}
       buildTemplates();
