@@ -288,6 +288,9 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   #print-area.rotated img{width:50mm;height:100mm}
   #print-area img:last-child{page-break-after:auto;break-after:auto}
 }
+
+body.dragging-module .drop-zone{min-height:120px}
+body.dragging-module .drop-zone:empty{min-height:220px}
 </style>
 </head>
 <body>
@@ -336,7 +339,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 </div>
 
 <main>
-  <div class="col drop-zone" id="zone-left" data-drop-label="Drop here">
+  <div class="col drop-zone" id="zone-left" data-drop-label="Drop sections here (left side)">
     <section class="panel module" id="mod-templates" data-module>
       <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="templates">Templates</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
       <div class="module-body">
@@ -486,7 +489,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </div>
       </div>
     </section>
-    <div class="drop-zone" id="zone-right" data-drop-label="Drop here">
+    <div class="drop-zone" id="zone-right" data-drop-label="Drop sections here (right side)">
     <section class="panel module" id="mod-font" data-module>
       <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="fontAndSize">Font &amp; size</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
       <div class="module-body">
