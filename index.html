@@ -1486,6 +1486,21 @@ function drawPreview(){
   canvas.width=Math.round(cssW*dpr);
   canvas.height=Math.round(cssW/2*dpr);
   drawLabel(pctx,canvas.width/LABEL_W,{guides:true});
+  (function(){
+    const px=canvas.width/LABEL_W;
+    for(const el of state.elements){
+      if(!el.locked||el.hidden) continue;
+      const c=elCorner(el,0,0), x=c.x*px, y=c.y*px, r=Math.max(9,px*1.6);
+      pctx.save();
+      pctx.beginPath(); pctx.arc(x,y,r,0,Math.PI*2);
+      pctx.fillStyle="#232a2e"; pctx.fill();
+      pctx.lineWidth=2; pctx.strokeStyle="#fff"; pctx.stroke();
+      pctx.font=Math.round(r*1.15)+"px sans-serif";
+      pctx.textAlign="center"; pctx.textBaseline="middle";
+      pctx.fillText("🔒",x,y+1);
+      pctx.restore();
+    }
+  })();
   if(snapGuides.x.length||snapGuides.y.length){
     const px=canvas.width/LABEL_W;
     pctx.save(); pctx.strokeStyle="#e11d9f"; pctx.lineWidth=Math.max(1,px*0.18);
