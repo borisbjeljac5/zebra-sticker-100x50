@@ -114,7 +114,7 @@ header.top .sub{font-size:12px;color:var(--header-soft);white-space:nowrap}
 .stepper input:focus{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* ---------- layout ---------- */
-main{display:grid;grid-template-columns:180px minmax(0,1fr) 340px;gap:14px;padding:14px;max-width:1720px;margin:0 auto;align-items:start}
+main{display:grid;grid-template-columns:240px minmax(0,1fr) 400px;gap:14px;padding:14px;max-width:calc(100vw - 32px);margin:0 auto;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
 .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 10px}
 .panel h2:not(:first-child){margin-top:20px}
@@ -153,7 +153,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 
 
 /* movable, groupable blocks */
-.layout-bar{max-width:1720px;margin:12px auto 0;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.layout-bar{max-width:calc(100vw - 32px);margin:12px auto 0;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
 .layout-bar .btn{margin-left:auto}
 main{padding-top:10px}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -261,7 +261,7 @@ details.help summary{cursor:pointer;font-weight:700;padding:6px 0}
 details.help ol,details.help ul{margin:6px 0 10px;padding-left:20px}
 details.help li{margin:4px 0}
 kbd{background:#eef1f4;border:1px solid #ccd4dd;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;font-size:12px}
-footer{max-width:1720px;margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+footer{max-width:calc(100vw - 32px);margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
 footer a{color:var(--accent-dark)}
 dialog#about-dialog{border:none;border-radius:16px;padding:0;max-width:min(440px,92vw);width:440px;
   box-shadow:0 18px 60px rgba(10,25,30,.35);color:var(--ink)}
