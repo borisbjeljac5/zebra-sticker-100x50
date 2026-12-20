@@ -958,7 +958,7 @@ function glabelBuild(t){
       const squares=els.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
       squares.forEach((sq,i)=>{
         const col=i<6?0:1, row=i%6;
-        sq.y=Math.round((texts[col].y-0.2+row*lineMm)*100)/100;
+        sq.y=Math.round((texts[col].y-2.5+row*lineMm)*100)/100;
         sq.rotation=0;
       });
     }
