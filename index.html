@@ -301,7 +301,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   #print-area img:last-child{page-break-after:auto;break-after:auto}
 }
 
-#free-sidebar{position:fixed;left:0;top:0;bottom:0;width:230px;background:var(--panel,#fff);z-index:60;
+#free-sidebar{position:fixed;left:0;top:0;bottom:0;width:210px;background:var(--panel,#fff);z-index:30;
   box-shadow:4px 0 24px rgba(0,0,0,.3);padding:16px;transform:translateX(-105%);transition:transform .25s;overflow:auto}
 #free-sidebar.open{transform:none}
 #free-sidebar h3{margin:0 0 4px}
@@ -315,6 +315,11 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 #inline-text{outline:none;min-height:1.4em;white-space:pre-wrap;color:#000}
 #preview-resize{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;border-radius:8px;z-index:8;
   background:var(--accent);color:#fff;border:2px solid #fff;cursor:nwse-resize;font-weight:900;padding:0}
+
+body.free-workspace .module{z-index:40}
+body.free-workspace .module-head{cursor:grab}
+.mod-remove{display:none;margin-left:auto}
+body.free-workspace .mod-remove{display:inline-block}
 </style>
 </head>
 <body>
@@ -366,7 +371,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 <main>
   <div class="col drop-zone" id="zone-left" data-drop-label="Drop here">
     <section class="panel module" id="mod-templates" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="templates">Templates</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="templates">Templates</h2></div>
       <div class="module-body">
 <div class="row" style="margin-bottom:8px">
 <button class="btn small" id="save-template" type="button">💾 <span data-t="saveTemplate">Save as template</span></button>
@@ -383,7 +388,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
           </div>
     </section>
     <section class="panel module" id="mod-elements" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="elements">Elements</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="elements">Elements</h2></div>
       <div class="module-body">
 <div class="el-list" id="el-list"></div>
     <div class="add-grid" style="margin-top:8px">
@@ -408,7 +413,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
           </div>
     </section>
     <section class="panel module" id="mod-saved" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="savedDesigns">Saved designs</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="savedDesigns">Saved designs</h2></div>
       <div class="module-body">
 <div class="stack">
       <label class="field"><span data-t="designName">Design name</span>
@@ -429,7 +434,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </div>
     </section>
     <section class="panel module" id="mod-history" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="history">History</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="history">History</h2></div>
       <div class="module-body">
         <div class="stack">
           <div class="row">
@@ -516,7 +521,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
     </section>
     <div class="drop-zone" id="zone-right" data-drop-label="Drop here">
     <section class="panel module" id="mod-font" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="fontAndSize">Font &amp; size</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="fontAndSize">Font &amp; size</h2></div>
       <div class="module-body">
     <div class="stack">
       <label class="field"><span data-t="font">Font</span>
@@ -538,7 +543,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </div>
     </section>
     <section class="panel module" id="mod-style" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="styleAlign">Style &amp; alignment</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="styleAlign">Style &amp; alignment</h2></div>
       <div class="module-body">
     <div id="text-style-props" class="stack">
       <div class="row" style="justify-content:space-between">
@@ -602,7 +607,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </div>
     </section>
     <section class="panel module" id="mod-position" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="positionSize">Position &amp; size (mm)</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="positionSize">Position &amp; size (mm)</h2></div>
       <div class="module-body">
     <div class="grid4">
       <label class="field"><span>X</span><input type="number" id="p-x" step="0.5"></label>
@@ -640,7 +645,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </div>
     </section>
     <section class="panel module" id="mod-border" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="border">Sticker border</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="border">Sticker border</h2></div>
       <div class="module-body">
     <div class="stack">
       <label class="field"><span data-t="borderStyle">Border style</span>
@@ -670,7 +675,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       </div>
     </section>
     <section class="panel module" id="mod-output" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="output">Output</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="output">Output</h2></div>
       <div class="module-body">
     <div class="stack">
       <div class="grid2">
@@ -3062,7 +3067,7 @@ tplSyncLoad();
     const mod=e.target.closest(".module");
     if(!mod) return;
     mod.style.zIndex=++zTop;
-    if(!e.target.closest(".drag-handle")) return;
+    if(!e.target.closest(".module-head")||e.target.closest("button:not(.drag-handle)")) return;
     e.preventDefault(); e.stopPropagation();
     const startX=e.clientX,startY=e.clientY;
     const origX=mod.offsetLeft,origY=mod.offsetTop;
@@ -3226,6 +3231,69 @@ canvas.addEventListener("click",ev=>{
     if(el.type==="text"&&!el.hidden&&pointInEl(el,p)){ setSelection([el.id]); openInlineEditor(el); return; }
   }
 });
+
+
+/* ---- free workspace: remove-to-sidebar + layout sync across computers ---- */
+(function(){
+  const main=document.querySelector("main");
+  document.querySelectorAll(".module").forEach(mod=>{
+    const head=mod.querySelector(".module-head"); if(!head) return;
+    const b=document.createElement("button");
+    b.type="button"; b.className="mini-btn mod-remove"; b.textContent="✕";
+    b.title="Remove section (back to the sidebar)";
+    b.addEventListener("click",()=>{
+      mod.style.display="none"; mod.dataset.removed="1";
+      saveLayoutSync(); toast(moduleTitle(mod)+" put back in the sidebar");
+    });
+    head.appendChild(b);
+  });
+  function collectLayout(){
+    const out={free:document.body.classList.contains("free-workspace"),mods:{}};
+    document.querySelectorAll(".module").forEach(mod=>{
+      out.mods[mod.id]={x:mod.offsetLeft,y:mod.offsetTop,w:mod.offsetWidth,h:mod.offsetHeight,
+        removed:mod.dataset.removed==="1"};
+    });
+    return out;
+  }
+  let syncTimer=null;
+  window.saveLayoutSync=function(){
+    try{ localStorage.setItem("zs_free_layout",JSON.stringify(collectLayout())); }catch(e){}
+    clearTimeout(syncTimer);
+    syncTimer=setTimeout(()=>{
+      fetch("/api/layout",{method:"PUT",headers:{"content-type":"application/json"},
+        body:JSON.stringify(collectLayout())}).catch(()=>{});
+    },800);
+  };
+  document.addEventListener("pointerup",()=>{
+    if(document.body.classList.contains("free-workspace")) saveLayoutSync();
+  });
+  function applyLayout(data){
+    if(!data||!data.mods) return;
+    document.querySelectorAll(".module").forEach(mod=>{
+      const m=data.mods[mod.id]; if(!m) return;
+      if(m.removed){ mod.style.display="none"; mod.dataset.removed="1"; }
+      else{ mod.style.display=""; delete mod.dataset.removed; }
+      if(data.free){ mod.style.left=m.x+"px"; mod.style.top=m.y+"px";
+        if(m.w) mod.style.width=m.w+"px"; if(m.h) mod.style.height=m.h+"px"; }
+    });
+    if(data.free&&!document.body.classList.contains("free-workspace"))
+      $("free-workspace").click();
+  }
+  fetch("/api/layout").then(r=>r.ok?r.json():null).then(d=>{
+    if(d) applyLayout(d);
+    else{ try{ applyLayout(JSON.parse(localStorage.getItem("zs_free_layout")||"null")); }catch(e){} }
+  }).catch(()=>{});
+  /* sidebar pick restores a removed section */
+  const picks=$("free-picks");
+  picks.addEventListener("click",e=>{
+    const btn=e.target.closest(".free-pick"); if(!btn) return;
+    document.querySelectorAll(".module").forEach(mod=>{
+      if(btn.textContent.includes(moduleTitle(mod))&&mod.dataset.removed){
+        mod.style.display=""; delete mod.dataset.removed; saveLayoutSync();
+      }
+    });
+  });
+})();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
