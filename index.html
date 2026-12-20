@@ -361,6 +361,16 @@ body.free-workspace .module{position:relative !important}
 .module{display:flex;flex-direction:column;overflow:hidden !important}
 .module-body{overflow:auto;flex:1;min-height:0;font-size:calc(14px * var(--mod-scale,1))}
 .module-body button,.module-body input,.module-body select,.module-body textarea{font-size:calc(13px * var(--mod-scale,1))}
+
+/* free grid workspace */
+main{display:block !important;position:relative;min-height:220vh;
+  background-image:radial-gradient(circle,var(--line) 1.2px,transparent 1.2px);
+  background-size:20px 20px;background-position:10px 10px}
+.module,.stage-panel{position:absolute !important;margin:0}
+.stage-panel{max-width:none}
+#zone-left,#zone-under,#col-right{display:contents !important}
+.module-head{cursor:grab}
+.module-head:active{cursor:grabbing}
 </style>
 </head>
 <body>
@@ -3406,6 +3416,67 @@ canvas.addEventListener("click",ev=>{
       mod.appendChild(h);
     }
   });
+})();
+
+
+/* ---- free grid workspace: drag any section anywhere, snap 20px ---- */
+(function(){
+  const main=document.querySelector("main");
+  const GRID=20, snap=v=>Math.round(v/GRID)*GRID;
+  const items=[...document.querySelectorAll(".stage-panel,.module")];
+  let saved={};
+  try{ saved=JSON.parse(localStorage.getItem("zs_grid_ws")||"{}"); }catch(e){}
+  function save(){
+    const out={};
+    items.forEach((el,i)=>{ out[el.id||("stage")]={x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight,hidden:el.style.display==="none"}; });
+    try{ localStorage.setItem("zs_grid_ws",JSON.stringify(out)); }catch(e){}
+    fetch("/api/layout",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({grid:out})}).catch(()=>{});
+  }
+  window.saveGridWs=save;
+  function placeInitial(){
+    const W=main.clientWidth;
+    let x=0,y=0,rowH=0;
+    items.forEach(el=>{
+      const key=el.id||"stage", sv=saved[key];
+      if(sv&&sv.x!==undefined){
+        el.style.left=sv.x+"px"; el.style.top=sv.y+"px";
+        if(sv.w) el.style.width=sv.w+"px"; if(sv.h) el.style.height=sv.h+"px";
+        if(sv.hidden) el.style.display="none";
+        return;
+      }
+      const w=el.classList.contains("stage-panel")?Math.min(620,W-20):340;
+      el.style.width=w+"px";
+      if(x+w>W&&x>0){ x=0; y+=rowH+20; rowH=0; }
+      el.style.left=x+"px"; el.style.top=y+"px";
+      x+=w+20; rowH=Math.max(rowH,el.offsetHeight);
+    });
+  }
+  placeInitial();
+  fetch("/api/layout").then(r=>r.ok?r.json():null).then(d=>{
+    if(d&&d.grid&&!Object.keys(saved).length){ saved=d.grid; placeInitial(); }
+  }).catch(()=>{});
+  let z=10;
+  items.forEach(el=>{
+    const head=el.querySelector(".module-head")||el;
+    head.addEventListener("pointerdown",e=>{
+      if(e.target.closest("button,input,select,textarea,.rz")) return;
+      if(el.classList.contains("stage-panel")&&!e.target.closest(".stage-head,h2")) {
+        if(e.target.closest("canvas,button,input,select")) return;
+      }
+      e.preventDefault();
+      el.style.zIndex=++z;
+      const sx=e.clientX,sy=e.clientY,ox=el.offsetLeft,oy=el.offsetTop;
+      const move=ev=>{
+        el.style.left=Math.max(0,snap(ox+ev.clientX-sx))+"px";
+        el.style.top=Math.max(0,snap(oy+ev.clientY-sy))+"px";
+      };
+      const up=()=>{ document.removeEventListener("pointermove",move);
+        document.removeEventListener("pointerup",up); save(); };
+      document.addEventListener("pointermove",move);
+      document.addEventListener("pointerup",up);
+    });
+  });
+  document.addEventListener("pointerup",()=>setTimeout(save,50));
 })();
 
 /* ---------------- init ---------------- */
