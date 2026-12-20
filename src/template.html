@@ -295,6 +295,12 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
 .module{max-width:100%}
 
 .under-zone{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:start}
+
+#ov-lock-badge{position:absolute;transform:translate(-50%,-50%);background:#232a2e;color:#fff;
+  border:2px solid #fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;
+  justify-content:center;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none;z-index:6}
+#ov-lock-badge[hidden]{display:none}
+.el-handle.dir{width:14px;height:14px;border-radius:3px;background:#fff;border:2px solid var(--accent);font-size:0}
 </style>
 </head>
 <body>
@@ -449,6 +455,7 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
           </div>
           <button type="button" class="el-handle rotate" id="ov-rotate-handle" title="Drag to rotate">⟳</button>
           <button type="button" class="el-handle resize" id="ov-resize" title="Drag to resize">⤡</button>
+          <span id="ov-lock-badge" title="Locked" hidden>🔒</span>
         </div>
       </div>
     </div>
@@ -3034,6 +3041,58 @@ $("help-btn").addEventListener("click",()=>{
   const d=$("help"); if(!d) return;
   d.open=true; d.scrollIntoView({behavior:"smooth",block:"center"});
 });
+
+
+/* ---- 8-direction resize handles + lock badge on element border ---- */
+(function(){
+  const ov=$("el-overlay");
+  const dirs=["nw","n","ne","e","se","s","sw","w"];
+  const handles={};
+  for(const d of dirs){
+    const b=document.createElement("button");
+    b.type="button"; b.className="el-handle dir"; b.dataset.dir=d;
+    b.title="Drag to resize";
+    b.style.cursor={nw:"nwse-resize",se:"nwse-resize",ne:"nesw-resize",sw:"nesw-resize",
+      n:"ns-resize",s:"ns-resize",e:"ew-resize",w:"ew-resize"}[d];
+    ov.appendChild(b); handles[d]=b;
+    b.addEventListener("pointerdown",ev=>{
+      const el=sel(); if(!el||el.locked) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const start=canvasPos(ev), o={x:el.x,y:el.y,w:el.w,h:el.h};
+      const move=e2=>{
+        const p=canvasPos(e2), dx=p.x-start.x, dy=p.y-start.y;
+        if(d.includes("e")) el.w=Math.max(2,Math.round((o.w+dx)*10)/10);
+        if(d.includes("s")) el.h=Math.max(2,Math.round((o.h+dy)*10)/10);
+        if(d.includes("w")){ el.x=Math.round((o.x+dx)*10)/10; el.w=Math.max(2,Math.round((o.w-dx)*10)/10); }
+        if(d.includes("n")){ el.y=Math.round((o.y+dy)*10)/10; el.h=Math.max(2,Math.round((o.h-dy)*10)/10); }
+        syncProps(); drawPreview();
+      };
+      const up=()=>{ window.removeEventListener("pointermove",move);
+        window.removeEventListener("pointerup",up); commit(true); };
+      window.addEventListener("pointermove",move);
+      window.addEventListener("pointerup",up);
+    });
+  }
+  const orig=positionOverlay;
+  positionOverlay=function(){
+    orig();
+    const el=sel(), bb=selBBox();
+    const badge=$("ov-lock-badge");
+    if(!el||!bb){ badge.hidden=true; return; }
+    const pct=p=>({left:(p.x/LABEL_W*100)+"%",top:(p.y/LABEL_H*100)+"%"});
+    const multi=selEls().length>1;
+    const pts={nw:[0,0],n:[.5,0],ne:[1,0],e:[1,.5],se:[1,1],s:[.5,1],sw:[0,1],w:[0,.5]};
+    for(const d of dirs){
+      const [fx,fy]=pts[d];
+      const pt=multi?{x:bb.x+bb.w*fx,y:bb.y+bb.h*fy}:elCorner(el,fx,fy);
+      Object.assign(handles[d].style,pct(pt));
+      handles[d].style.display=el.locked?"none":"";
+    }
+    const tl=multi?{x:bb.x,y:bb.y}:elCorner(el,0,0);
+    Object.assign(badge.style,pct(tl));
+    badge.hidden=!selEls().every(e=>e.locked);
+  };
+})();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
