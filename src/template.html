@@ -296,13 +296,14 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 #free-sidebar p{font-size:12px;color:var(--muted);margin:0 0 12px}
 .free-pick{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border-radius:10px;
   border:1.5px dashed var(--accent);background:var(--accent-soft);font-weight:700;cursor:grab}
-#inline-editor{position:absolute;z-index:20;background:rgba(255,255,255,.96);border:2px solid var(--accent);
-  border-radius:6px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#inline-editor{position:absolute;z-index:20;background:transparent;border:none;padding:0}
+#inline-editor .ie-tools{position:absolute;left:0;bottom:100%;margin-bottom:6px;background:#232a2e;
+  border:2px solid #fff;border-radius:10px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.45);white-space:nowrap}
 #inline-editor .ie-tools{display:flex;gap:4px;margin-bottom:4px;flex-wrap:wrap;align-items:center}
 #inline-editor .ie-tools button{min-width:36px;height:32px;border-radius:7px;border:1px solid #3a454c;background:#232a2e;color:#fff;cursor:pointer;font-size:15px;font-weight:700}
 #inline-editor .ie-tools button:hover{background:#37424a}
 #inline-editor .ie-tools input,#inline-editor .ie-tools select{height:32px;border-radius:7px;border:1px solid #3a454c;background:#232a2e;color:#fff;padding:0 6px}
-#inline-text{outline:none;min-height:1.4em;white-space:pre-wrap;color:#000}
+#inline-text{outline:1.5px dashed var(--accent);outline-offset:2px;min-height:1.4em;white-space:pre-wrap;color:#000;background:transparent;caret-color:#e11d9f}
 #preview-resize{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;border-radius:8px;z-index:8;
   background:var(--accent);color:#fff;border:2px solid #fff;cursor:nwse-resize;font-weight:900;padding:0}
 
@@ -3172,7 +3173,12 @@ function openInlineEditor(el){
     '<div id="inline-text" contenteditable="true" spellcheck="false"></div>';
   wrap.appendChild(box);
   const ed=$("inline-text"); ed.innerHTML=runsToHtml(el);
-  ed.style.fontSize=Math.max(13,el.size*1.4)+"px";
+  const pxPerMm=wrap.clientWidth/LABEL_W;
+  ed.style.fontSize=(el.size*25.4/72*pxPerMm)+"px";
+  ed.style.lineHeight=el.lineHeight;
+  ed.style.fontFamily=el.font||"inherit";
+  ed.style.fontWeight=el.bold?"700":"400";
+  ed.style.fontStyle=el.italic?"italic":"normal";
   box.querySelectorAll("[data-cmd]").forEach(b=>b.addEventListener("mousedown",e=>{
     e.preventDefault(); document.execCommand(b.dataset.cmd); ed.focus();
   }));
@@ -3180,7 +3186,7 @@ function openInlineEditor(el){
   const applySize=v=>{
     el.size=Math.max(4,Math.min(120,Number(v)||el.size));
     sizeInput.value=el.size;
-    ed.style.fontSize=Math.max(13,el.size*1.4)+"px";
+    ed.style.fontSize=(el.size*25.4/72*(wrap.clientWidth/LABEL_W))+"px";
     drawPreview(); syncProps();
   };
   $("ie-smaller").addEventListener("mousedown",e=>{ e.preventDefault(); applySize(el.size-1); });
@@ -3203,7 +3209,7 @@ function openInlineEditor(el){
   $("ie-done").addEventListener("click",save);
   ed.addEventListener("blur",()=>setTimeout(()=>{ if(document.getElementById("inline-editor")) save(); },150));
   ed.focus();
-  document.execCommand("selectAll",false,null);
+  const sel=window.getSelection(); sel.selectAllChildren(ed); sel.collapseToEnd();
 }
 function closeInlineEditor(){ const b=$("inline-editor"); if(b) b.remove(); }
 canvas.addEventListener("dblclick",ev=>{
