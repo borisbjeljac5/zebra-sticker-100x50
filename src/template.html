@@ -317,6 +317,23 @@ body.free-workspace .mod-remove{display:inline-block}
 
 body.free-workspace .stage-panel{width:min(760px,58vw);resize:both;overflow:auto;min-width:340px;min-height:260px}
 .stage-panel{resize:both;overflow:auto}
+
+/* reworked workspace: preview left, sections right, snap-to-grid resize */
+main{grid-template-columns:minmax(420px,640px) minmax(0,1fr) !important}
+.stage-panel{position:sticky;top:12px;width:100% !important;resize:none}
+#zone-left,#col-right{display:contents}
+#zone-under{grid-column:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-content:start}
+.module{position:relative}
+.rz{position:absolute;z-index:9;background:transparent}
+.rz.n{top:-4px;left:12px;right:12px;height:8px;cursor:ns-resize}
+.rz.s{bottom:-4px;left:12px;right:12px;height:8px;cursor:ns-resize}
+.rz.e{right:-4px;top:12px;bottom:12px;width:8px;cursor:ew-resize}
+.rz.w{left:-4px;top:12px;bottom:12px;width:8px;cursor:ew-resize}
+.rz.ne{top:-5px;right:-5px;width:14px;height:14px;cursor:nesw-resize}
+.rz.nw{top:-5px;left:-5px;width:14px;height:14px;cursor:nwse-resize}
+.rz.se{bottom:-5px;right:-5px;width:14px;height:14px;cursor:nwse-resize}
+.rz.sw{bottom:-5px;left:-5px;width:14px;height:14px;cursor:nesw-resize}
+.rz:hover{background:var(--accent-soft)}
 </style>
 </head>
 <body>
@@ -360,8 +377,6 @@ body.free-workspace .stage-panel{width:min(760px,58vw);resize:both;overflow:auto
   <span data-t="layoutHint">Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.</span>
   <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
-  <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
-  <button class="btn small" id="label-lock" type="button" title="Toggle between editing text on the label and arranging elements">🔒 Arrange mode</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
 </div>
 
@@ -3056,7 +3071,7 @@ tplSyncLoad();
     });
     try{ localStorage.removeItem("zs_free"); }catch(e){}
   }
-  $("free-workspace").addEventListener("click",()=>{
+  $("free-workspace")&&$("free-workspace").addEventListener("click",()=>{
     document.body.classList.contains("free-workspace")?disable():enable();
   });
   document.addEventListener("pointerdown",e=>{
@@ -3096,7 +3111,7 @@ tplSyncLoad();
       picks.appendChild(b);
     });
   }
-  $("free-workspace").addEventListener("click",()=>{ build(); sb.classList.toggle("open",document.body.classList.contains("free-workspace")); });
+  $("free-workspace")&&$("free-workspace").addEventListener("click",()=>{ build(); sb.classList.toggle("open",document.body.classList.contains("free-workspace")); });
   $("free-sidebar-close").addEventListener("click",()=>sb.classList.remove("open"));
   const main=document.querySelector("main");
   main.addEventListener("dragover",e=>{ if(document.body.classList.contains("free-workspace")) e.preventDefault(); });
@@ -3130,7 +3145,7 @@ tplSyncLoad();
 })();
 /* ---- label lock + inline rich text editing ---- */
 let labelLocked=true;
-$("label-lock").addEventListener("click",()=>{
+$("label-lock")&&$("label-lock").addEventListener("click",()=>{
   labelLocked=!labelLocked;
   $("label-lock").textContent=labelLocked?"🔒 Arrange mode":"✏️ Edit text on label";
   toast(labelLocked?"Arrange mode: drag elements to move them":"Edit mode: click text on the label and type");
@@ -3278,8 +3293,7 @@ canvas.addEventListener("click",ev=>{
       if(data.free){ mod.style.left=m.x+"px"; mod.style.top=m.y+"px";
         if(m.w) mod.style.width=m.w+"px"; if(m.h) mod.style.height=m.h+"px"; }
     });
-    if(data.free&&!document.body.classList.contains("free-workspace"))
-      $("free-workspace").click();
+    
   }
   fetch("/api/layout").then(r=>r.ok?r.json():null).then(d=>{
     if(d) applyLayout(d);
@@ -3294,6 +3308,55 @@ canvas.addEventListener("click",ev=>{
         mod.style.display=""; delete mod.dataset.removed; saveLayoutSync();
       }
     });
+  });
+})();
+
+
+/* ---- sections sidebar toggle + snap resize all sides ---- */
+(function(){
+  const bar=document.querySelector(".layout-bar");
+  const btn=document.createElement("button");
+  btn.className="btn small"; btn.type="button"; btn.textContent="☰ Sections";
+  btn.title="Show or hide sections";
+  bar.appendChild(btn);
+  const sb=$("free-sidebar");
+  btn.addEventListener("click",()=>{
+    const picks=$("free-picks"); picks.innerHTML="";
+    document.querySelectorAll(".module").forEach(mod=>{
+      const b=document.createElement("button");
+      b.className="free-pick";
+      const hidden=mod.style.display==="none";
+      b.textContent=(hidden?"＋ ":"✓ ")+moduleTitle(mod);
+      b.addEventListener("click",()=>{
+        mod.style.display=hidden?"":"none";
+        if(hidden) mod.scrollIntoView({behavior:"smooth",block:"center"});
+        btn.click(); btn.click();
+      });
+      picks.appendChild(b);
+    });
+    sb.classList.toggle("open");
+  });
+  const GRID=20, snap=v=>Math.max(GRID,Math.round(v/GRID)*GRID);
+  document.querySelectorAll(".module").forEach(mod=>{
+    for(const dir of ["n","s","e","w","ne","nw","se","sw"]){
+      const h=document.createElement("div"); h.className="rz "+dir;
+      h.addEventListener("pointerdown",e=>{
+        e.preventDefault(); e.stopPropagation();
+        const sx=e.clientX, sy=e.clientY, sw=mod.offsetWidth, sh=mod.offsetHeight;
+        const move=ev=>{
+          if(dir.includes("e")) mod.style.width=snap(sw+ev.clientX-sx)+"px";
+          if(dir.includes("w")) mod.style.width=snap(sw-(ev.clientX-sx))+"px";
+          if(dir.includes("s")) mod.style.height=snap(sh+ev.clientY-sy)+"px";
+          if(dir.includes("n")) mod.style.height=snap(sh-(ev.clientY-sy))+"px";
+        };
+        const up=()=>{ document.removeEventListener("pointermove",move);
+          document.removeEventListener("pointerup",up);
+          if(window.saveLayoutSync) saveLayoutSync(); };
+        document.addEventListener("pointermove",move);
+        document.addEventListener("pointerup",up);
+      });
+      mod.appendChild(h);
+    }
   });
 })();
 
