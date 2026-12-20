@@ -969,8 +969,10 @@ function glabelBuild(t){
       const texts=els.filter(e=>e.type==="text"&&e.text.includes("Odpustnica"));
       const squares=els.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
       squares.forEach((sq,i)=>{
-        const col=i<6?0:1, row=i%6;
-        sq.y=Math.round((texts[col].y-2.5+row*lineMm)*100)/100;
+        const col=i<6?0:1, row=i%6, t=texts[col];
+        const sizeMm=t.size*25.4/72;
+        const lineCentre=t.y+0.5+0.4355*sizeMm+(lineMm-sizeMm)/2;
+        sq.y=Math.round((lineCentre-sq.h/2+row*lineMm)*100)/100;
         sq.rotation=0;
       });
     }
@@ -1056,8 +1058,9 @@ function applyTemplateItem(item){
     const squares=made.elements.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
     squares.forEach((sq,i)=>{
       const col=Math.min(odpTexts.length-1,Math.floor(i/6)), row=i%6, t=odpTexts[col];
-      const lineMm=t.size*25.4/72*1.2;
-      sq.y=Math.round((t.y+0.7+row*lineMm)*100)/100;
+      const sizeMm=t.size*25.4/72, lineMm=sizeMm*1.2;
+      const lineCentre=t.y+0.5+0.4355*sizeMm+(lineMm-sizeMm)/2;
+      sq.y=Math.round((lineCentre-sq.h/2+row*lineMm)*100)/100;
       sq.rotation=0;
     });
   }
@@ -1981,12 +1984,35 @@ canvas.addEventListener("pointermove",ev=>{
     snapGuides={x:[],y:[]};
     if(!ev.altKey){
       const moving=new Set(drag.starts.map(st=>st.el.id));
-      const bx1=Math.min(...drag.starts.map(st=>st.x))+dx, bx2=Math.max(...drag.starts.map(st=>st.x+st.el.w))+dx;
-      const by1=Math.min(...drag.starts.map(st=>st.y))+dy, by2=Math.max(...drag.starts.map(st=>st.y+st.el.h))+dy;
+      const bboxOf=el=>{
+        const cs=[[0,0],[1,0],[0,1],[1,1]].map(([fx,fy])=>elCorner(el,fx,fy));
+        return {x1:Math.min(...cs.map(c=>c.x)),x2:Math.max(...cs.map(c=>c.x)),
+                y1:Math.min(...cs.map(c=>c.y)),y2:Math.max(...cs.map(c=>c.y))};
+      };
+      const mbs=drag.starts.map(st=>bboxOf(Object.assign({},st.el,{x:st.x,y:st.y})));
+      const bx1=Math.min(...mbs.map(b=>b.x1))+dx, bx2=Math.max(...mbs.map(b=>b.x2))+dx;
+      const by1=Math.min(...mbs.map(b=>b.y1))+dy, by2=Math.max(...mbs.map(b=>b.y2))+dy;
       const tx=[3,50,97], ty=[3,25,47];
       for(const o of state.elements){
         if(o.hidden||moving.has(o.id)) continue;
-        tx.push(o.x,o.x+o.w/2,o.x+o.w); ty.push(o.y,o.y+o.h/2,o.y+o.h);
+        const b=bboxOf(o);
+        tx.push(b.x1,(b.x1+b.x2)/2,b.x2); ty.push(b.y1,(b.y1+b.y2)/2,b.y2);
+        /* snap to each line of a multiline text block, e.g. an Odpust
+           square beside its own Odpustnica/KZZ/Drugo line */
+        if(o.type==="text"&&o.text&&((o.rotation||0)%90===0)){
+          const sizeMm=(o._usedSize||o.size)*25.4/72;
+          const lineMm=sizeMm*(o.lineHeight||1.12);
+          const n=o.text.split("\n").length;
+          let startY=o.y+0.5;
+          if(o.valign==="middle") startY=o.y+(o.h-n*lineMm)/2;
+          if(o.valign==="bottom") startY=o.y+o.h-n*lineMm-0.5;
+          const cx=o.x+o.w/2, cy=o.y+o.h/2, a=(o.rotation||0)*Math.PI/180;
+          for(let i=0;i<n;i++){
+            const ly=startY+i*lineMm+0.4355*sizeMm+(lineMm-sizeMm)/2;
+            const vx=cx-(ly-cy)*Math.sin(a), vy=cy+(ly-cy)*Math.cos(a);
+            if(Math.abs(Math.sin(a))>0.5) tx.push(vx); else ty.push(vy);
+          }
+        }
       }
       const TH=0.8;
       let bestX=null,bestY=null;
