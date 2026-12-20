@@ -633,6 +633,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <button class="btn" id="zpl-btn" type="button">⬇ ZPL</button>
       </div>
       <button class="btn" id="zpl-script-btn" type="button">🖨 Send ZPL to printer (script, no sharing needed)</button>
+      <button class="btn" id="webusb-btn" type="button">🔌 Send ZPL via USB (Edge/Chrome)</button>
       <button class="btn" id="copy-zpl" type="button">⧉ <span data-t="copyZpl">Copy ZPL to clipboard</span></button>
       <div class="grid2">
         <label class="field"><span data-t="resolution">PDF / PNG resolution</span>
@@ -2372,6 +2373,28 @@ $("zpl-script-btn").addEventListener("click",()=>{
   const bat="@echo off\r\npowershell -ExecutionPolicy Bypass -Command \"Invoke-Expression ([IO.File]::ReadAllText('%~f0').Split('#'+'PS#')[1])\"\r\nexit /b\r\n#PS#\r\n"+ps+"\r\n";
   download(new Blob([bat],{type:"text/plain"}),"print-label.bat");
   toast("Script downloaded: double-click print-label.bat to print");
+});
+$("webusb-btn").addEventListener("click",async()=>{
+  if(!navigator.usb){ toast("WebUSB needs Edge or Chrome on this PC"); return; }
+  try{
+    const dev=await navigator.usb.requestDevice({filters:[{vendorId:0x0A5F}]});
+    await dev.open();
+    if(dev.configuration===null) await dev.selectConfiguration(1);
+    let iface=null, ep=null;
+    for(const i of dev.configuration.interfaces){
+      for(const alt of i.alternates){
+        const out=alt.endpoints.find(e=>e.direction==="out");
+        if(out){ iface=i.interfaceNumber; ep=out.endpointNumber; break; }
+      }
+      if(ep!==null) break;
+    }
+    await dev.claimInterface(iface);
+    const data=new TextEncoder().encode(buildZPL());
+    await dev.transferOut(ep,data);
+    await dev.releaseInterface(iface);
+    await dev.close();
+    toast("Label sent to printer via USB");
+  }catch(e){ toast("USB send failed: "+e.message); }
 });
 $("copy-zpl").addEventListener("click",async()=>{
   try{ await navigator.clipboard.writeText(buildZPL()); toast(t("zplCopied")); }
