@@ -313,6 +313,11 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
   justify-content:center;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none;z-index:6}
 #ov-lock-badge[hidden]{display:none}
 .el-handle.dir{width:14px;height:14px;border-radius:3px;background:#fff;border:2px solid var(--accent);font-size:0}
+
+#p-text{min-height:64px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;
+  background:var(--panel,#fff);color:var(--ink);white-space:pre-wrap;outline:none;overflow:auto}
+#p-text:focus{border-color:var(--accent)}
+#p-text:empty::before{content:attr(data-placeholder);color:var(--muted)}
 </style>
 </head>
 <body>
@@ -499,7 +504,12 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
       <div class="module-head"><span class="pin" title="Pinned">📌</span><h2 data-t="text">Text</h2></div>
       <div class="module-body">
     <div class="stack">
-      <textarea id="p-text" rows="3" spellcheck="false" aria-label="Text"></textarea>
+      <div class="row" style="gap:4px;margin-bottom:4px">
+        <button class="btn small" type="button" data-rich="bold"><b>B</b></button>
+        <button class="btn small" type="button" data-rich="italic"><i>I</i></button>
+        <button class="btn small" type="button" data-rich="underline"><u>U</u></button>
+      </div>
+      <div id="p-text" contenteditable="true" spellcheck="false" aria-label="Text" role="textbox" aria-multiline="true"></div>
       <button class="btn small" id="add-textbox" type="button">＋ <span data-t="addTextbox">Add text box</span></button>
       <div class="symbols" id="symbols" aria-label="Insert symbol"></div>
       <div class="row">
@@ -1322,9 +1332,51 @@ function drawBorder(ctx,px,guide){
   }
   ctx.restore();
 }
+
+function drawRichText(ctx,el,size,px){
+  ctx.save();
+  ctx.beginPath(); ctx.rect(el.x*px,el.y*px,el.w*px,el.h*px); ctx.clip();
+  if(el.invert){ ctx.fillStyle="#000"; ctx.fillRect(el.x*px,el.y*px,el.w*px,el.h*px); }
+  ctx.fillStyle=el.invert?"#fff":"#000"; ctx.textBaseline="alphabetic";
+  const lineMm=size*25.4/72*el.lineHeight, ascent=size*25.4/72*0.8;
+  const tokens=[];
+  for(const r of el.runs) for(const part of r.text.split(/(\n| )))
+    if(part) tokens.push({text:part,bold:r.bold,italic:r.italic,underline:r.underline});
+  const fontFor=t=>fontString(Object.assign({},el,{bold:!!t.bold,italic:!!t.italic}),size,px);
+  const lines=[[]]; let curW=0;
+  for(const t of tokens){
+    if(t.text==="\n"){ lines.push([]); curW=0; continue; }
+    ctx.font=fontFor(t); t.w=ctx.measureText(t.text).width/px;
+    if(curW+t.w>el.w-2&&lines[lines.length-1].length){ lines.push([]); curW=0; if(t.text===" ")continue; }
+    lines[lines.length-1].push(t); curW+=t.w;
+  }
+  let startY=el.y+0.5;
+  if(el.valign==="middle") startY=el.y+(el.h-lines.length*lineMm)/2;
+  if(el.valign==="bottom") startY=el.y+el.h-lines.length*lineMm-0.5;
+  lines.forEach((line,i)=>{
+    const lw=line.reduce((a,t)=>a+t.w,0);
+    let x=el.x+1;
+    if(el.align==="center")x=el.x+(el.w-lw)/2;
+    if(el.align==="right")x=el.x+el.w-1-lw;
+    const baseline=(startY+i*lineMm+ascent+(lineMm-size*25.4/72)/2)*px;
+    for(const t of line){
+      ctx.font=fontFor(t); ctx.textAlign="left";
+      ctx.fillText(t.text,x*px,baseline);
+      if(t.underline){ ctx.strokeStyle=ctx.fillStyle;
+        ctx.lineWidth=Math.max(1,size*25.4/72*0.055*px);
+        ctx.beginPath(); const y=baseline+size*25.4/72*0.14*px;
+        ctx.moveTo(x*px,y); ctx.lineTo((x+t.w)*px,y); ctx.stroke(); }
+      x+=t.w;
+    }
+  });
+  ctx.restore();
+}
 function drawTextEl(ctx,el,px){
   let size=el.size;
   if(el.autofit) size=fitSize(ctx,el,px,false);
+  if(el.runs&&el.runs.length&&el.runs.some(r=>r.bold||r.italic||r.underline)){
+    drawRichText(ctx,el,size,px); return;
+  }
   const lay=layoutText(ctx,el,size,px);
   el._overflow = lay.heightMm>el.h-0.5;
   el._usedSize = size;
@@ -3119,6 +3171,58 @@ $("help-btn").addEventListener("click",()=>{
     Object.assign(badge.style,pct(tl));
     badge.hidden=!selEls().every(e=>e.locked);
   };
+})();
+
+
+/* ---- rich text in the Text box: B/I/U on selection, visible in box and label ---- */
+(function(){
+  const box=$("p-text");
+  Object.defineProperty(box,"value",{
+    get(){ return box.innerText.replace(/\n$/,""); },
+    set(v){
+      const el=sel();
+      if(el&&el.runs&&el.runs.length&&el.runs.map(r=>r.text).join("")===v){
+        box.innerHTML=el.runs.map(r=>{
+          let t=r.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>");
+          if(r.bold)t="<b>"+t+"</b>"; if(r.italic)t="<i>"+t+"</i>"; if(r.underline)t="<u>"+t+"</u>";
+          return t;
+        }).join("");
+      }else box.textContent=v||"";
+    }
+  });
+  box.select=function(){
+    const sel2=window.getSelection(); sel2.selectAllChildren(box);
+  };
+  function collect(node,runs,style){
+    node.childNodes.forEach(n=>{
+      if(n.nodeType===3){ if(n.textContent) runs.push(Object.assign({text:n.textContent},style)); }
+      else if(n.nodeName==="BR") runs.push(Object.assign({text:"\n"},style));
+      else{
+        const st=Object.assign({},style);
+        if(n.nodeName==="B"||n.nodeName==="STRONG")st.bold=true;
+        if(n.nodeName==="I"||n.nodeName==="EM")st.italic=true;
+        if(n.nodeName==="U")st.underline=true;
+        if(n.nodeName==="DIV"&&runs.length&&!runs[runs.length-1].text.endsWith("\n"))
+          runs.push(Object.assign({text:"\n"},style));
+        collect(n,runs,st);
+      }
+    });
+    return runs;
+  }
+  function syncRich(){
+    const el=sel(); if(!el||el.type!=="text") return;
+    el.runs=collect(box,[],{});
+    el.text=el.runs.map(r=>r.text).join("");
+    changed(); renderElList();
+  }
+  box.addEventListener("input",syncRich);
+  document.querySelectorAll("[data-rich]").forEach(b=>{
+    b.addEventListener("mousedown",e=>{
+      e.preventDefault(); box.focus();
+      document.execCommand(b.dataset.rich);
+      syncRich();
+    });
+  });
 })();
 
 /* ---------------- init ---------------- */
