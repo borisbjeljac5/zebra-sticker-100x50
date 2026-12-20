@@ -321,8 +321,9 @@ body.free-workspace .stage-panel{width:min(760px,58vw);resize:both;overflow:auto
 /* reworked workspace: preview left, sections right, snap-to-grid resize */
 main{grid-template-columns:minmax(420px,640px) minmax(0,1fr) !important}
 .stage-panel{position:sticky;top:12px;width:100% !important;resize:none}
-#zone-left,#col-right{display:contents}
-#zone-under{grid-column:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-content:start}
+#col-right,#col-centre{display:contents}
+.stage-panel{grid-column:1;grid-row:1/span 99}
+#zone-left,#zone-under,#zone-right{grid-column:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-content:start}
 .module{position:relative}
 .rz{position:absolute;z-index:9;background:transparent}
 .rz.n{top:-4px;left:12px;right:12px;height:8px;cursor:ns-resize}
@@ -2619,7 +2620,7 @@ function toast(msg){
 const LAYOUT_ZONES = ["zone-left","zone-under","zone-right"];
 const DEFAULT_LAYOUT = {
   "zone-left":[],
-  "zone-under":["mod-font","mod-style","mod-position","mod-elements","mod-border","mod-templates","mod-saved","mod-history","mod-output"],
+  "zone-under":["mod-text","mod-font","mod-style","mod-position","mod-elements","mod-border","mod-templates","mod-saved","mod-history","mod-output"],
   "zone-right":[]
 };
 let groupPickFrom = null;
@@ -2691,7 +2692,10 @@ function applyLayout(layout){
   /* anything not mentioned goes back to its default zone */
   for(const zid of LAYOUT_ZONES){
     for(const id of DEFAULT_LAYOUT[zid]){
-      if(!placed.has(id)){ $(zid).appendChild(modules[id]); placed.add(id); }
+      if(!placed.has(id)){
+        if(id==="mod-text") $(zid).prepend(modules[id]); else $(zid).appendChild(modules[id]);
+        placed.add(id);
+      }
     }
   }
   const collapsed=new Set((layout&&layout.collapsed)||[]);
@@ -2906,12 +2910,17 @@ function setGroupPick(mod){
     setGroupPick(null);
     document.querySelectorAll(".module").forEach(mod=>{
       mod.style.left=mod.style.top=mod.style.width=mod.style.height="";
+      mod.style.zIndex=mod.style.marginLeft=mod.style.marginTop="";
       mod.style.display=""; delete mod.dataset.removed;
     });
     document.body.classList.remove("free-workspace");
     const zoom=$("zoom"); if(zoom) zoom.value=100;
+    const stage=document.querySelector(".stage-panel");
+    if(stage){ stage.style.width=stage.style.height=""; }
     applyLayout(null);
-    try{ localStorage.removeItem("zs_layout_v3"); }catch(e){}
+    try{ for(const k of ["zs_layout_v3","zs_free","zs_free_pos","zs_free_layout","zs_module_sizes"])
+      localStorage.removeItem(k); }catch(e){}
+    if(window.saveLayoutSync) saveLayoutSync(); /* overwrite synced layout: not free, nothing removed */
     drawPreview();
     toast(t("layoutReset"));
   });
@@ -3043,18 +3052,22 @@ tplSyncLoad();
   let sizes={};
   try{ sizes=JSON.parse(localStorage.getItem("zs_module_sizes")||"{}"); }catch(e){}
   const ro=new ResizeObserver(entries=>{
+    try{ if(!localStorage.getItem("zs_module_sizes")) sizes={}; }catch(e){}
     for(const en of entries){
       const mod=en.target, w=en.contentRect.width;
       mod.classList.toggle("narrow",w<340);
       mod.classList.toggle("very-narrow",w<220);
       mod.style.setProperty("--mod-scale",Math.max(.72,Math.min(1.25,w/340)).toFixed(2));
-      if(mod.id&&w>0){ sizes[mod.id]={w:Math.round(mod.offsetWidth),h:Math.round(mod.offsetHeight)};
+      if(mod.id&&w>0){ sizes[mod.id]={w:Math.round(mod.offsetWidth),h:Math.round(mod.offsetHeight),
+        ml:parseFloat(mod.style.marginLeft)||0,mt:parseFloat(mod.style.marginTop)||0};
         try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(e){} }
     }
   });
   document.querySelectorAll(".module").forEach(mod=>{
     const saved=sizes[mod.id];
-    if(saved){ mod.style.width=saved.w+"px"; mod.style.height=saved.h+"px"; }
+    if(saved){ mod.style.width=saved.w+"px"; mod.style.height=saved.h+"px";
+      if(saved.ml) mod.style.marginLeft=saved.ml+"px";
+      if(saved.mt) mod.style.marginTop=saved.mt+"px"; }
     ro.observe(mod);
   });
 })();
@@ -3110,7 +3123,8 @@ tplSyncLoad();
     document.addEventListener("pointermove",move);
     document.addEventListener("pointerup",up);
   },true);
-  try{ if(localStorage.getItem("zs_free")==="1") setTimeout(enable,50); }catch(e){}
+  try{ localStorage.removeItem("zs_free"); localStorage.removeItem("zs_free_pos"); }catch(e){}
+  document.body.classList.remove("free-workspace");
 })();
 
 
@@ -3305,8 +3319,7 @@ canvas.addEventListener("click",ev=>{
       const m=data.mods[mod.id]; if(!m) return;
       if(m.removed){ mod.style.display="none"; mod.dataset.removed="1"; }
       else{ mod.style.display=""; delete mod.dataset.removed; }
-      if(data.free){ mod.style.left=m.x+"px"; mod.style.top=m.y+"px";
-        if(m.w) mod.style.width=m.w+"px"; if(m.h) mod.style.height=m.h+"px"; }
+      /* free-workspace positions/sizes are ignored: that mode was removed */
     });
     
   }
@@ -3358,11 +3371,14 @@ canvas.addEventListener("click",ev=>{
       h.addEventListener("pointerdown",e=>{
         e.preventDefault(); e.stopPropagation();
         const sx=e.clientX, sy=e.clientY, sw=mod.offsetWidth, sh=mod.offsetHeight;
+        const ml0=parseFloat(mod.style.marginLeft)||0, mt0=parseFloat(mod.style.marginTop)||0;
         const move=ev=>{
           if(dir.includes("e")) mod.style.width=snap(sw+ev.clientX-sx)+"px";
-          if(dir.includes("w")) mod.style.width=snap(sw-(ev.clientX-sx))+"px";
+          if(dir.includes("w")){ const nw=snap(sw-(ev.clientX-sx));
+            mod.style.width=nw+"px"; mod.style.marginLeft=(ml0-(nw-sw))+"px"; }
           if(dir.includes("s")) mod.style.height=snap(sh+ev.clientY-sy)+"px";
-          if(dir.includes("n")) mod.style.height=snap(sh-(ev.clientY-sy))+"px";
+          if(dir.includes("n")){ const nh=snap(sh-(ev.clientY-sy));
+            mod.style.height=nh+"px"; mod.style.marginTop=(mt0-(nh-sh))+"px"; }
         };
         const up=()=>{ document.removeEventListener("pointermove",move);
           document.removeEventListener("pointerup",up);
