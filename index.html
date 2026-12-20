@@ -1446,6 +1446,14 @@ function drawPreview(){
   canvas.width=Math.round(cssW*dpr);
   canvas.height=Math.round(cssW/2*dpr);
   drawLabel(pctx,canvas.width/LABEL_W,{guides:true});
+  if(snapGuides.x.length||snapGuides.y.length){
+    const px=canvas.width/LABEL_W;
+    pctx.save(); pctx.strokeStyle="#e11d9f"; pctx.lineWidth=Math.max(1,px*0.18);
+    pctx.setLineDash([px*1.2,px*0.8]);
+    for(const gx of snapGuides.x){ pctx.beginPath(); pctx.moveTo(gx*px,0); pctx.lineTo(gx*px,canvas.height); pctx.stroke(); }
+    for(const gy of snapGuides.y){ pctx.beginPath(); pctx.moveTo(0,gy*px); pctx.lineTo(canvas.width,gy*px); pctx.stroke(); }
+    pctx.restore();
+  }
   positionOverlay();
   updateStatus();
 }
@@ -1913,6 +1921,7 @@ $("lang-btn").addEventListener("click",()=>{
 
 /* ---------------- canvas dragging ---------------- */
 let drag=null;
+let snapGuides={x:[],y:[]};
 function canvasPos(ev){
   const r=canvas.getBoundingClientRect();
   return {x:(ev.clientX-r.left)/r.width*LABEL_W, y:(ev.clientY-r.top)/r.height*LABEL_H};
@@ -1968,8 +1977,34 @@ canvas.addEventListener("pointermove",ev=>{
     mq.style.height=(Math.abs(p.y-drag.start.y)/LABEL_H*100)+"%";
     drag.rect={x1:x1,y1:y1,x2:Math.max(drag.start.x,p.x),y2:Math.max(drag.start.y,p.y)};
   }else if(drag.mode==="move"){
-    const dx=snap(p.x-drag.dx), dy=snap(p.y-drag.dy);
-    for(const st of drag.starts){ st.el.x=round1(st.x+dx); st.el.y=round1(st.y+dy); }
+    let dx=p.x-drag.dx, dy=p.y-drag.dy;
+    snapGuides={x:[],y:[]};
+    if(!ev.altKey){
+      const moving=new Set(drag.starts.map(st=>st.el.id));
+      const bx1=Math.min(...drag.starts.map(st=>st.x))+dx, bx2=Math.max(...drag.starts.map(st=>st.x+st.el.w))+dx;
+      const by1=Math.min(...drag.starts.map(st=>st.y))+dy, by2=Math.max(...drag.starts.map(st=>st.y+st.el.h))+dy;
+      const tx=[3,50,97], ty=[3,25,47];
+      for(const o of state.elements){
+        if(o.hidden||moving.has(o.id)) continue;
+        tx.push(o.x,o.x+o.w/2,o.x+o.w); ty.push(o.y,o.y+o.h/2,o.y+o.h);
+      }
+      const TH=0.8;
+      let bestX=null,bestY=null;
+      for(const t of tx) for(const edge of [bx1,(bx1+bx2)/2,bx2]){
+        const d=t-edge; if(Math.abs(d)<=TH&&(!bestX||Math.abs(d)<Math.abs(bestX.d))) bestX={d:d,t:t};
+      }
+      for(const t of ty) for(const edge of [by1,(by1+by2)/2,by2]){
+        const d=t-edge; if(Math.abs(d)<=TH&&(!bestY||Math.abs(d)<Math.abs(bestY.d))) bestY={d:d,t:t};
+      }
+      if(bestX){ dx+=bestX.d; snapGuides.x.push(bestX.t); }
+      if(bestY){ dy+=bestY.d; snapGuides.y.push(bestY.t); }
+      if(!bestX) dx=snap(dx);
+      if(!bestY) dy=snap(dy);
+    }else{ dx=round1(dx); dy=round1(dy); }
+    for(const st of drag.starts){
+      st.el.x=Math.round((st.x+dx)*100)/100;
+      st.el.y=Math.round((st.y+dy)*100)/100;
+    }
     drag.moved=true;
   }else if(drag.mode==="resize"){
     if(drag.starts.length===1){
@@ -2006,6 +2041,7 @@ canvas.addEventListener("pointermove",ev=>{
   syncProps(); drawPreview();
 });
 function endDrag(){
+  snapGuides={x:[],y:[]};
   if(drag&&drag.mode==="marquee"){
     $("marquee").hidden=true;
     if(drag.moved&&drag.rect&&(drag.rect.x2-drag.rect.x1>1||drag.rect.y2-drag.rect.y1>1)){
