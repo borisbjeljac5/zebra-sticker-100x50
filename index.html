@@ -371,6 +371,10 @@ main{display:block !important;position:relative;min-height:220vh;
 #zone-left,#zone-under,#col-right{display:contents !important}
 .module-head{cursor:grab}
 .module-head:active{cursor:grabbing}
+
+.stage-panel{width:620px}
+.rz.se,.rz.sw,.rz.ne,.rz.nw{width:18px;height:18px;background:var(--accent);border:2px solid #fff;border-radius:5px;opacity:.85}
+.rz.se:hover,.rz.sw:hover,.rz.ne:hover,.rz.nw:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -3440,7 +3444,7 @@ canvas.addEventListener("click",ev=>{
       const key=el.id||"stage", sv=saved[key];
       if(sv&&sv.x!==undefined){
         el.style.left=sv.x+"px"; el.style.top=sv.y+"px";
-        if(sv.w) el.style.width=sv.w+"px"; if(sv.h) el.style.height=sv.h+"px";
+        if(sv.w) el.style.width=Math.min(sv.w,el.classList.contains("stage-panel")?760:900)+"px"; if(sv.h) el.style.height=sv.h+"px";
         if(sv.hidden) el.style.display="none";
         return;
       }
