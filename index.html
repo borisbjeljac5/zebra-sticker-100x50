@@ -644,6 +644,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <button class="btn" id="png-btn" type="button">⬇ PNG 800×400</button>
         <button class="btn" id="zpl-btn" type="button">⬇ ZPL</button>
       </div>
+      <button class="btn" id="zpl-script-btn" type="button">🖨 Send ZPL to printer (script, no sharing needed)</button>
       <button class="btn" id="copy-zpl" type="button">⧉ <span data-t="copyZpl">Copy ZPL to clipboard</span></button>
       <div class="grid2">
         <label class="field"><span data-t="resolution">PDF / PNG resolution</span>
@@ -2353,6 +2354,36 @@ function buildZPL(){
 $("zpl-btn").addEventListener("click",()=>{
   download(new Blob([buildZPL()],{type:"text/plain"}),fileName("zpl"));
   toast(t("zplDone"));
+});
+$("zpl-script-btn").addEventListener("click",()=>{
+  const zpl=buildZPL();
+  const b64=btoa(unescape(encodeURIComponent(zpl)));
+  const ps=[
+   "$printer = (Get-Printer | Where-Object { $_.Name -match 'ZD220|ZDesigner' } | Select-Object -First 1).Name",
+   "if (-not $printer) { $printer = Read-Host 'Printer name' }",
+   "$zpl = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+b64+"'))",
+   "Add-Type -TypeDefinition @'",
+   "using System; using System.Runtime.InteropServices;",
+   "public class RawPrint {",
+   " [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Ansi)] public class DOCINFO { [MarshalAs(UnmanagedType.LPStr)] public string pDocName; [MarshalAs(UnmanagedType.LPStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPStr)] public string pDataType; }",
+   " [DllImport(\"winspool.Drv\", CharSet=CharSet.Ansi)] public static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);",
+   " [DllImport(\"winspool.Drv\")] public static extern bool ClosePrinter(IntPtr h);",
+   " [DllImport(\"winspool.Drv\", CharSet=CharSet.Ansi)] public static extern bool StartDocPrinter(IntPtr h, int l, DOCINFO di);",
+   " [DllImport(\"winspool.Drv\")] public static extern bool EndDocPrinter(IntPtr h);",
+   " [DllImport(\"winspool.Drv\")] public static extern bool StartPagePrinter(IntPtr h);",
+   " [DllImport(\"winspool.Drv\")] public static extern bool EndPagePrinter(IntPtr h);",
+   " [DllImport(\"winspool.Drv\")] public static extern bool WritePrinter(IntPtr h, IntPtr b, int c, out int w);",
+   " public static bool Send(string printer, byte[] bytes) { IntPtr h; if(!OpenPrinter(printer,out h,IntPtr.Zero)) return false;",
+   "  var di=new DOCINFO{pDocName=\"Zebra label\",pDataType=\"RAW\"}; bool ok=StartDocPrinter(h,1,di);",
+   "  if(ok){ StartPagePrinter(h); IntPtr buf=Marshal.AllocCoTaskMem(bytes.Length); Marshal.Copy(bytes,0,buf,bytes.Length); int w; ok=WritePrinter(h,buf,bytes.Length,out w); Marshal.FreeCoTaskMem(buf); EndPagePrinter(h); EndDocPrinter(h); }",
+   "  ClosePrinter(h); return ok; } }",
+   "'@",
+   "if ([RawPrint]::Send($printer, [Text.Encoding]::UTF8.GetBytes($zpl))) { Write-Host ('Sent to ' + $printer) } else { Write-Host 'Failed - check printer name' }",
+   "Start-Sleep -Seconds 2"
+  ].join("\r\n");
+  const bat="@echo off\r\npowershell -ExecutionPolicy Bypass -Command \"Invoke-Expression ([IO.File]::ReadAllText('%~f0').Split('#PS#')[1])\"\r\nexit /b\r\n#PS#\r\n"+ps+"\r\n";
+  download(new Blob([bat],{type:"text/plain"}),"print-label.bat");
+  toast("Script downloaded: double-click print-label.bat to print");
 });
 $("copy-zpl").addEventListener("click",async()=>{
   try{ await navigator.clipboard.writeText(buildZPL()); toast(t("zplCopied")); }
