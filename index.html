@@ -1782,6 +1782,8 @@ $("canvas-rot-btn").addEventListener("click",()=>{
     wrap.style.transform="rotate("+viewRot+"deg) scale(0.62)";
     wrap.style.margin="18% 0";
   }
+  $("el-tools").style.transform="translate(-50%,-100%) rotate("+(-viewRot)+"deg)";
+  document.querySelectorAll(".el-handle").forEach(h=>h.style.transform="translate(-50%,-50%) rotate("+(-viewRot)+"deg)");
   $("canvas-rot-btn").textContent="⤾ Canvas "+viewRot+"°";
   toast(viewRot?"Canvas rotated "+viewRot+"° for vertical design (print unchanged)":"Canvas back to normal");
 });
@@ -1988,6 +1990,9 @@ function canvasPos(ev){
   }
   if(viewRot===270){
     return {x:(1-(ev.clientY-r.top)/r.height)*LABEL_W, y:(ev.clientX-r.left)/r.width*LABEL_H};
+  }
+  if(viewRot===180){
+    return {x:(1-(ev.clientX-r.left)/r.width)*LABEL_W, y:(1-(ev.clientY-r.top)/r.height)*LABEL_H};
   }
   return {x:(ev.clientX-r.left)/r.width*LABEL_W, y:(ev.clientY-r.top)/r.height*LABEL_H};
 }
@@ -2265,10 +2270,14 @@ document.addEventListener("keydown",ev=>{
   const el=sel(); if(!el) return;
   const step=ev.altKey?0.01:(ev.shiftKey?1:0.1);
   const movable=selEls().filter(e=>!e.locked);
-  if(ev.key==="ArrowLeft"){ movable.forEach(e=>e.x=Math.round((e.x-step)*100)/100); }
-  else if(ev.key==="ArrowRight"){ movable.forEach(e=>e.x=Math.round((e.x+step)*100)/100); }
-  else if(ev.key==="ArrowUp"){ movable.forEach(e=>e.y=Math.round((e.y-step)*100)/100); }
-  else if(ev.key==="ArrowDown"){ movable.forEach(e=>e.y=Math.round((e.y+step)*100)/100); }
+  const arrowDir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];
+  if(arrowDir){
+    let [dx,dy]=arrowDir;
+    if(viewRot===90){ [dx,dy]=[dy,-dx]; }
+    else if(viewRot===180){ dx=-dx; dy=-dy; }
+    else if(viewRot===270){ [dx,dy]=[-dy,dx]; }
+    movable.forEach(e=>{ e.x=Math.round((e.x+dx*step)*100)/100; e.y=Math.round((e.y+dy*step)*100)/100; });
+  }
   else if(ev.key==="Delete"||ev.key==="Backspace"){ $("del-el").click(); return; }
   else return;
   ev.preventDefault(); syncProps(); changed();
@@ -2608,6 +2617,7 @@ function loadLayout(){
   try{
     const raw=localStorage.getItem("zs_layout_v3");
     if(raw) applyLayout(JSON.parse(raw));
+    else applyLayout(null); /* new default: design sections under the canvas */
   }catch(e){}
 }
 function groupModules(a,b){
