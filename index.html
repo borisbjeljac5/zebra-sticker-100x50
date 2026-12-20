@@ -2379,7 +2379,7 @@ $("zpl-script-btn").addEventListener("click",()=>{
    "  ClosePrinter(h); return ok; } }",
    "'@",
    "if ([RawPrint]::Send($printer, [Text.Encoding]::UTF8.GetBytes($zpl))) { Write-Host ('Sent to ' + $printer) } else { Write-Host 'Failed - check printer name' }",
-   "Start-Sleep -Seconds 2"
+   "pause"
   ].join("\r\n");
   const bat="@echo off\r\npowershell -ExecutionPolicy Bypass -Command \"Invoke-Expression ([IO.File]::ReadAllText('%~f0').Split('#'+'PS#')[1])\"\r\nexit /b\r\n#PS#\r\n"+ps+"\r\n";
   download(new Blob([bat],{type:"text/plain"}),"print-label.bat");
