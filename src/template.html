@@ -339,6 +339,10 @@ main{grid-template-columns:minmax(420px,640px) minmax(0,1fr) !important}
 .module{resize:none !important;overflow:visible !important}
 .rz{z-index:50;pointer-events:auto}
 main{align-items:start}
+
+.stage-panel{max-width:640px}
+.module{position:relative !important;left:auto !important;top:auto !important}
+body.free-workspace .module{position:relative !important}
 </style>
 </head>
 <body>
@@ -2900,6 +2904,12 @@ function setGroupPick(mod){
 
   $("reset-layout").addEventListener("click",()=>{
     setGroupPick(null);
+    document.querySelectorAll(".module").forEach(mod=>{
+      mod.style.left=mod.style.top=mod.style.width=mod.style.height="";
+      mod.style.display=""; delete mod.dataset.removed;
+    });
+    document.body.classList.remove("free-workspace");
+    const zoom=$("zoom"); if(zoom) zoom.value=100;
     applyLayout(null);
     try{ localStorage.removeItem("zs_layout_v3"); }catch(e){}
     drawPreview();
@@ -3289,7 +3299,7 @@ canvas.addEventListener("click",ev=>{
   document.addEventListener("pointerup",()=>{
     if(document.body.classList.contains("free-workspace")) saveLayoutSync();
   });
-  function applyLayout(data){
+  function applyFreeLayout(data){
     if(!data||!data.mods) return;
     document.querySelectorAll(".module").forEach(mod=>{
       const m=data.mods[mod.id]; if(!m) return;
@@ -3301,8 +3311,8 @@ canvas.addEventListener("click",ev=>{
     
   }
   fetch("/api/layout").then(r=>r.ok?r.json():null).then(d=>{
-    if(d) applyLayout(d);
-    else{ try{ applyLayout(JSON.parse(localStorage.getItem("zs_free_layout")||"null")); }catch(e){} }
+    if(d) applyFreeLayout(d);
+    else{ try{ applyFreeLayout(JSON.parse(localStorage.getItem("zs_free_layout")||"null")); }catch(e){} }
   }).catch(()=>{});
   /* sidebar pick restores a removed section */
   const picks=$("free-picks");
