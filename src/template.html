@@ -3380,7 +3380,7 @@ canvas.addEventListener("click",ev=>{
     sb.classList.toggle("open");
   });
   const GRID=20, snap=v=>Math.max(GRID,Math.round(v/GRID)*GRID);
-  document.querySelectorAll(".module").forEach(mod=>{
+  document.querySelectorAll(".module,.stage-panel").forEach(mod=>{
     for(const dir of ["n","s","e","w","ne","nw","se","sw"]){
       const h=document.createElement("div"); h.className="rz "+dir;
       h.addEventListener("pointerdown",e=>{
@@ -3397,7 +3397,7 @@ canvas.addEventListener("click",ev=>{
         };
         const up=()=>{ document.removeEventListener("pointermove",move);
           document.removeEventListener("pointerup",up);
-          if(window.saveLayoutSync) saveLayoutSync(); };
+          if(window.saveLayoutSync) saveLayoutSync(); if(window.saveGridWs) saveGridWs(); drawPreview(); };
         document.addEventListener("pointermove",move);
         document.addEventListener("pointerup",up);
       });
