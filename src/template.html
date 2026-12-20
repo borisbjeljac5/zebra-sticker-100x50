@@ -293,6 +293,8 @@ body.dragging-module .drop-zone{min-height:120px}
 body.dragging-module .drop-zone:empty{min-height:220px}
 body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stretch}
 .module{max-width:100%}
+
+.under-zone{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:start}
 </style>
 </head>
 <body>
@@ -337,6 +339,7 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
   <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
   <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
+  <button class="btn small" id="help-btn" type="button" title="Printing on the ZD220 — setup and tips">💡?</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
 </div>
 
@@ -2681,7 +2684,7 @@ function setGroupPick(mod){
        !(dragGroup && dragGroup===targetModule.closest(".module-group"))){
       const r=targetModule.getBoundingClientRect();
       const rel=(ev.clientY-r.top)/r.height;
-      if(rel>0.27 && rel<0.73){
+      if(false){ /* no grouping */
         drag.groupTarget=targetModule;
         targetModule.classList.add("group-target");
         placeholder.remove();
@@ -2811,6 +2814,7 @@ function setGroupPick(mod){
   });
 
   $("reset-layout").addEventListener("click",()=>{
+    if(!confirm("Reset layout?\n\nThis resets the position and size of all UI sections to the original arrangement. Your templates and labels are not affected.")) return;
     setGroupPick(null);
     document.body.classList.remove("free-workspace");
     document.querySelectorAll(".module").forEach(mod=>{
@@ -3024,6 +3028,12 @@ tplSyncLoad();
   },true);
   try{ if(localStorage.getItem("zs_free")==="1") setTimeout(enable,50); }catch(e){}
 })();
+
+
+$("help-btn").addEventListener("click",()=>{
+  const d=$("help"); if(!d) return;
+  d.open=true; d.scrollIntoView({behavior:"smooth",block:"center"});
+});
 
 /* ---------------- init ---------------- */
 buildFontPicker();
