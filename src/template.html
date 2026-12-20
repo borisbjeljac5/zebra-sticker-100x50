@@ -102,7 +102,7 @@ header.top .sub{font-size:12px;color:var(--header-soft);white-space:nowrap}
 .stepper input:focus{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* ---------- layout ---------- */
-main{display:grid;grid-template-columns:180px minmax(0,1fr) 340px;gap:14px;padding:14px;max-width:1720px;margin:0 auto;align-items:start}
+main{display:grid;grid-template-columns:180px minmax(0,1fr) 340px;gap:14px;padding:14px;max-width:calc(100vw - 24px);margin:0 auto;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
 .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 10px}
 .panel h2:not(:first-child){margin-top:20px}
@@ -141,7 +141,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 
 
 /* movable, groupable blocks */
-.layout-bar{max-width:1720px;margin:12px auto 0;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.layout-bar{max-width:calc(100vw - 24px);margin:12px auto 0;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
 .layout-bar .btn{margin-left:auto}
 main{padding-top:10px}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -249,7 +249,7 @@ details.help summary{cursor:pointer;font-weight:700;padding:6px 0}
 details.help ol,details.help ul{margin:6px 0 10px;padding-left:20px}
 details.help li{margin:4px 0}
 kbd{background:#eef1f4;border:1px solid #ccd4dd;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;font-size:12px}
-footer{max-width:1720px;margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+footer{max-width:calc(100vw - 24px);margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
 footer a{color:var(--accent-dark)}
 dialog#about-dialog{border:none;border-radius:16px;padding:0;max-width:min(440px,92vw);width:440px;
   box-shadow:0 18px 60px rgba(10,25,30,.35);color:var(--ink)}
@@ -288,6 +288,21 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   #print-area.rotated img{width:50mm;height:100mm}
   #print-area img:last-child{page-break-after:auto;break-after:auto}
 }
+
+#free-sidebar{position:fixed;left:0;top:0;bottom:0;width:230px;background:var(--panel,#fff);z-index:60;
+  box-shadow:4px 0 24px rgba(0,0,0,.3);padding:16px;transform:translateX(-105%);transition:transform .25s;overflow:auto}
+#free-sidebar.open{transform:none}
+#free-sidebar h3{margin:0 0 4px}
+#free-sidebar p{font-size:12px;color:var(--muted);margin:0 0 12px}
+.free-pick{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border-radius:10px;
+  border:1.5px dashed var(--accent);background:var(--accent-soft);font-weight:700;cursor:grab}
+#inline-editor{position:absolute;z-index:20;background:rgba(255,255,255,.96);border:2px solid var(--accent);
+  border-radius:6px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#inline-editor .ie-tools{display:flex;gap:4px;margin-bottom:4px}
+#inline-editor .ie-tools button{min-width:32px;height:28px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+#inline-text{outline:none;min-height:1.4em;white-space:pre-wrap;color:#000}
+#preview-resize{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;border-radius:8px;z-index:8;
+  background:var(--accent);color:#fff;border:2px solid #fff;cursor:nwse-resize;font-weight:900;padding:0}
 </style>
 </head>
 <body>
@@ -332,6 +347,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
   <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
+  <button class="btn small" id="label-lock" type="button" title="Toggle between editing text on the label and arranging elements">🔒 Arrange mode</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
 </div>
 
@@ -693,6 +709,8 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
   </div>
 </main>
 
+<aside id="free-sidebar"><h3>Sections</h3><p>Drag a section onto the gridspace to place it there.</p><div id="free-picks"></div>
+<button class="btn small" id="free-sidebar-close" type="button">Close</button></aside>
 <footer>
   <span><b>Zebra Sticker 100×50</b> · <span data-t="version">version</span> <span id="app-version">0.1</span></span>
   <span><span data-t="developer">Developer</span>: Boris Bjeljac · <a href="mailto:borisbjeljac5@gmail.com">borisbjeljac5@gmail.com</a></span>
@@ -1292,9 +1310,53 @@ function drawBorder(ctx,px,guide){
   }
   ctx.restore();
 }
+
+function drawRichText(ctx,el,size,px){
+  ctx.save();
+  ctx.beginPath(); ctx.rect(el.x*px,el.y*px,el.w*px,el.h*px); ctx.clip();
+  if(el.invert){ ctx.fillStyle="#000"; ctx.fillRect(el.x*px,el.y*px,el.w*px,el.h*px); }
+  ctx.fillStyle=el.invert?"#fff":"#000"; ctx.textBaseline="alphabetic";
+  const lineMm=size*25.4/72*el.lineHeight, ascent=size*25.4/72*0.8;
+  const tokens=[];
+  for(const r of el.runs){
+    const parts=r.text.split(/(\n| )/);
+    for(const part of parts) if(part) tokens.push({text:part,bold:r.bold,italic:r.italic,underline:r.underline});
+  }
+  const lines=[[]]; let curW=0;
+  const fontFor=t=>fontString(Object.assign({},el,{bold:!!t.bold,italic:!!t.italic}),size,px);
+  for(const t of tokens){
+    if(t.text==="\n"){ lines.push([]); curW=0; continue; }
+    ctx.font=fontFor(t);
+    t.w=ctx.measureText(t.text).width/px;
+    if(curW+t.w>el.w-2&&lines[lines.length-1].length){ lines.push([]); curW=0; if(t.text===" ") continue; }
+    lines[lines.length-1].push(t); curW+=t.w;
+  }
+  let startY=el.y+0.5;
+  if(el.valign==="middle") startY=el.y+(el.h-lines.length*lineMm)/2;
+  if(el.valign==="bottom") startY=el.y+el.h-lines.length*lineMm-0.5;
+  lines.forEach((line,i)=>{
+    const lw=line.reduce((a,t)=>a+t.w,0);
+    let x=el.x+1;
+    if(el.align==="center") x=el.x+(el.w-lw)/2;
+    if(el.align==="right") x=el.x+el.w-1-lw;
+    const baseline=(startY+i*lineMm+ascent+(lineMm-size*25.4/72)/2)*px;
+    for(const t of line){
+      ctx.font=fontFor(t); ctx.textAlign="left";
+      ctx.fillText(t.text,x*px,baseline);
+      if(t.underline){ ctx.strokeStyle=ctx.fillStyle; ctx.lineWidth=Math.max(1,size*25.4/72*0.055*px);
+        ctx.beginPath(); const y=baseline+size*25.4/72*0.14*px;
+        ctx.moveTo(x*px,y); ctx.lineTo((x+t.w)*px,y); ctx.stroke(); }
+      x+=t.w;
+    }
+  });
+  ctx.restore();
+}
 function drawTextEl(ctx,el,px){
   let size=el.size;
   if(el.autofit) size=fitSize(ctx,el,px,false);
+  if(el.runs&&el.runs.length&&el.runs.some(r=>r.bold||r.italic||r.underline)){
+    drawRichText(ctx,el,size,px); return;
+  }
   const lay=layoutText(ctx,el,size,px);
   el._overflow = lay.heightMm>el.h-0.5;
   el._usedSize = size;
@@ -3006,6 +3068,126 @@ tplSyncLoad();
   },true);
   try{ if(localStorage.getItem("zs_free")==="1") setTimeout(enable,50); }catch(e){}
 })();
+
+
+/* ---- free workspace sidebar picker ---- */
+(function(){
+  const sb=$("free-sidebar"), picks=$("free-picks");
+  function build(){
+    picks.innerHTML="";
+    document.querySelectorAll(".module").forEach(mod=>{
+      const b=document.createElement("button");
+      b.className="free-pick"; b.draggable=true; b.textContent="⠿ "+moduleTitle(mod);
+      b.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",mod.id));
+      picks.appendChild(b);
+    });
+  }
+  $("free-workspace").addEventListener("click",()=>{ build(); sb.classList.toggle("open",document.body.classList.contains("free-workspace")); });
+  $("free-sidebar-close").addEventListener("click",()=>sb.classList.remove("open"));
+  const main=document.querySelector("main");
+  main.addEventListener("dragover",e=>{ if(document.body.classList.contains("free-workspace")) e.preventDefault(); });
+  main.addEventListener("drop",e=>{
+    const id=e.dataTransfer.getData("text/plain"); const mod=document.getElementById(id);
+    if(!mod) return; e.preventDefault();
+    const r=main.getBoundingClientRect();
+    mod.style.left=Math.max(0,Math.round((e.clientX-r.left)/10)*10)+"px";
+    mod.style.top=Math.max(0,Math.round((e.clientY-r.top)/10)*10)+"px";
+    mod.scrollIntoView({block:"nearest"});
+  });
+})();
+/* ---- resizable label preview ---- */
+(function(){
+  const wrap=$("label-wrap");
+  const h=document.createElement("button");
+  h.id="preview-resize"; h.type="button"; h.textContent="⤡"; h.title="Drag to resize the label preview";
+  wrap.style.position="relative"; wrap.appendChild(h);
+  h.addEventListener("pointerdown",e=>{
+    e.preventDefault(); e.stopPropagation();
+    const startX=e.clientX, startW=wrap.clientWidth;
+    const move=ev=>{
+      const w=Math.max(280,startW+(ev.clientX-startX));
+      const stageW=wrap.parentElement.clientWidth-56;
+      $("zoom").value=Math.round(w/stageW*100);
+      drawPreview();
+    };
+    const up=()=>{ document.removeEventListener("pointermove",move); document.removeEventListener("pointerup",up); };
+    document.addEventListener("pointermove",move); document.addEventListener("pointerup",up);
+  });
+})();
+/* ---- label lock + inline rich text editing ---- */
+let labelLocked=true;
+$("label-lock").addEventListener("click",()=>{
+  labelLocked=!labelLocked;
+  $("label-lock").textContent=labelLocked?"🔒 Arrange mode":"✏️ Edit text on label";
+  toast(labelLocked?"Arrange mode: drag elements to move them":"Edit mode: click text on the label and type");
+});
+function runsToHtml(el){
+  if(el.runs&&el.runs.length) return el.runs.map(r=>{
+    let t=r.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>");
+    if(r.bold) t="<b>"+t+"</b>"; if(r.italic) t="<i>"+t+"</i>"; if(r.underline) t="<u>"+t+"</u>";
+    return t;
+  }).join("");
+  return (el.text||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>");
+}
+function htmlToRuns(node,runs,style){
+  node.childNodes.forEach(n=>{
+    if(n.nodeType===3){ if(n.textContent) runs.push(Object.assign({text:n.textContent},style)); }
+    else if(n.nodeName==="BR"){ runs.push(Object.assign({text:"\n"},style)); }
+    else{
+      const st=Object.assign({},style);
+      if(n.nodeName==="B"||n.nodeName==="STRONG") st.bold=true;
+      if(n.nodeName==="I"||n.nodeName==="EM") st.italic=true;
+      if(n.nodeName==="U") st.underline=true;
+      if(n.nodeName==="DIV"&&runs.length&&!runs[runs.length-1].text.endsWith("\n"))
+        runs.push(Object.assign({text:"\n"},style));
+      htmlToRuns(n,runs,st);
+    }
+  });
+  return runs;
+}
+function openInlineEditor(el){
+  closeInlineEditor();
+  const wrap=$("label-wrap");
+  const box=document.createElement("div"); box.id="inline-editor";
+  box.style.left=(el.x/LABEL_W*100)+"%"; box.style.top=(el.y/LABEL_H*100)+"%";
+  box.style.width=Math.max(30,el.w/LABEL_W*100)+"%";
+  box.innerHTML='<div class="ie-tools"><button type="button" data-cmd="bold"><b>B</b></button>'+
+    '<button type="button" data-cmd="italic"><i>I</i></button>'+
+    '<button type="button" data-cmd="underline"><u>U</u></button>'+
+    '<button type="button" id="ie-done">✓ Done</button></div>'+
+    '<div id="inline-text" contenteditable="true" spellcheck="false"></div>';
+  wrap.appendChild(box);
+  const ed=$("inline-text"); ed.innerHTML=runsToHtml(el);
+  ed.style.fontSize=Math.max(13,el.size*1.4)+"px";
+  box.querySelectorAll("[data-cmd]").forEach(b=>b.addEventListener("mousedown",e=>{
+    e.preventDefault(); document.execCommand(b.dataset.cmd); ed.focus();
+  }));
+  const save=()=>{
+    const runs=htmlToRuns(ed,[],{});
+    el.runs=runs; el.text=runs.map(r=>r.text).join("");
+    closeInlineEditor(); syncProps(); changed(); drawPreview();
+  };
+  $("ie-done").addEventListener("click",save);
+  ed.addEventListener("blur",()=>setTimeout(()=>{ if(document.getElementById("inline-editor")) save(); },150));
+  ed.focus();
+  document.execCommand("selectAll",false,null);
+}
+function closeInlineEditor(){ const b=$("inline-editor"); if(b) b.remove(); }
+canvas.addEventListener("dblclick",ev=>{
+  const p=canvasPos(ev);
+  for(let i=state.elements.length-1;i>=0;i--){
+    const el=state.elements[i];
+    if(el.type==="text"&&!el.hidden&&pointInEl(el,p)){ setSelection([el.id]); openInlineEditor(el); return; }
+  }
+});
+canvas.addEventListener("click",ev=>{
+  if(labelLocked) return;
+  const p=canvasPos(ev);
+  for(let i=state.elements.length-1;i>=0;i--){
+    const el=state.elements[i];
+    if(el.type==="text"&&!el.hidden&&pointInEl(el,p)){ setSelection([el.id]); openInlineEditor(el); return; }
+  }
+});
 
 /* ---------------- init ---------------- */
 buildFontPicker();
