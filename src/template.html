@@ -2782,7 +2782,7 @@ function setGroupPick(mod){
        !(dragGroup && dragGroup===targetModule.closest(".module-group"))){
       const r=targetModule.getBoundingClientRect();
       const rel=(ev.clientY-r.top)/r.height;
-      if(rel>0.27 && rel<0.73){
+      if(false){ /* grouping disabled: sections go on the grid, not in sections */
         drag.groupTarget=targetModule;
         targetModule.classList.add("group-target");
         placeholder.remove();
