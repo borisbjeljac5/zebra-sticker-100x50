@@ -210,15 +210,22 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .el-item[draggable=true]{cursor:grab}
 .el-item.drop-before{box-shadow:0 -2px 0 var(--accent)}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
-.el-tools{position:absolute;display:flex;gap:4px;pointer-events:auto;transform:translate(-50%,-100%)}
-.el-tools button{width:28px;height:28px;border-radius:8px;border:1px solid var(--accent);background:#fff;color:var(--accent);
-  font-size:15px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(20,30,40,.25);padding:0}
-.el-tools button:hover{background:var(--accent-soft)}
+.el-tools{position:absolute;display:flex;gap:2px;pointer-events:auto;transform:translate(-50%,-100%);
+  background:#232a2e;border:2px solid #fff;border-radius:12px;padding:3px;
+  box-shadow:0 4px 16px rgba(0,0,0,.45)}
+.el-tools button{min-width:44px;height:38px;border-radius:9px;border:none;background:transparent;color:#fff;
+  font-size:19px;line-height:1;cursor:pointer;padding:2px 6px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;font-family:inherit}
+.el-tools button small{font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.el-tools button:hover{background:rgba(255,255,255,.18)}
 .el-tools button.active{background:var(--accent);color:#fff}
-.el-handle{position:absolute;width:16px;height:16px;border-radius:4px;background:var(--accent);border:2px solid #fff;
-  box-shadow:0 1px 5px rgba(20,30,40,.4);pointer-events:auto;transform:translate(-50%,-50%);touch-action:none;padding:0}
+.el-tools button#ov-delete{color:#ffb4a2}
+.el-tools button#ov-delete:hover{background:#b3261e;color:#fff}
+.el-handle{position:absolute;width:24px;height:24px;border-radius:7px;background:var(--accent);border:3px solid #fff;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:auto;transform:translate(-50%,-50%);touch-action:none;padding:0;
+  color:#fff;font-size:14px;font-weight:900;line-height:1}
 .el-handle.resize{cursor:nwse-resize}
-.el-handle.rotate{border-radius:50%;cursor:grab;background:#fff;color:var(--accent);font-size:11px;line-height:1}
+.el-handle.rotate{border-radius:50%;cursor:grab;background:#232a2e;color:#fff;font-size:15px}
 .el-handle:disabled,.el-tools button:disabled{opacity:.4;cursor:default}
 canvas#label{display:block;width:100%;height:auto;background:#fff;border-radius:3px;box-shadow:0 3px 14px rgba(20,30,40,.28);touch-action:none;cursor:default}
 .status{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
@@ -322,6 +329,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 
 <div class="layout-bar">
   <span data-t="layoutHint">Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.</span>
+  <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
   <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
@@ -339,9 +347,10 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 <button class="btn small" id="tpl-import" type="button">⬆</button>
 <input type="file" id="tpl-import-file" accept=".json,application/json" hidden>
 </div>
-<div class="tpl-grid" id="templates"></div>
-<h2 data-t="myLabels" style="margin-top:16px">My labels (gLabels)</h2>
+<h2 data-t="myLabels">My labels (gLabels)</h2>
 <div class="tpl-grid" id="my-templates"></div>
+<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Built-in templates</summary>
+<div class="tpl-grid" id="templates" style="margin-top:8px"></div></details>
 
           </div>
     </section>
@@ -426,12 +435,12 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <div class="marquee" id="marquee" hidden></div>
         <div class="el-overlay" id="el-overlay" hidden>
           <div class="el-tools" id="el-tools">
-            <button type="button" id="ov-rotate" title="Rotate 90°">⟳</button>
-            <button type="button" id="ov-lock" title="Lock position">🔓</button>
-            <button type="button" id="ov-delete" title="Delete">🗑</button>
+            <button type="button" id="ov-rotate" title="Rotate 90°">⟳<small>Rotate</small></button>
+            <button type="button" id="ov-lock" title="Lock position">🔓<small>Lock</small></button>
+            <button type="button" id="ov-delete" title="Delete">✕<small>Delete</small></button>
           </div>
           <button type="button" class="el-handle rotate" id="ov-rotate-handle" title="Drag to rotate">⟳</button>
-          <button type="button" class="el-handle resize" id="ov-resize" title="Drag to resize"></button>
+          <button type="button" class="el-handle resize" id="ov-resize" title="Drag to resize">⤡</button>
         </div>
       </div>
     </div>
@@ -584,6 +593,16 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
       <button class="btn small" id="centre-v" type="button" data-t="centreV">Centre ↕</button>
     </div>
     <div class="row" style="margin-top:8px">
+      <button class="btn small grow" id="dist-h" type="button">↔ Distribute evenly</button>
+      <button class="btn small grow" id="dist-v" type="button">↕ Distribute evenly</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="field grow"><span>Gap between items (mm)</span>
+        <input type="number" id="dist-gap" step="0.1" min="0" value="2"></label>
+      <button class="btn small" id="gap-h" type="button">Apply ↔</button>
+      <button class="btn small" id="gap-v" type="button">Apply ↕</button>
+    </div>
+    <div class="row" style="margin-top:8px">
       <button class="btn small grow" id="dup-el" type="button">⧉ <span data-t="duplicate">Duplicate</span></button>
       <button class="btn small grow" id="up-el" type="button">↑ <span data-t="forward">Forward</span></button>
       <button class="btn small grow" id="down-el" type="button">↓ <span data-t="backward">Backward</span></button>
@@ -632,8 +651,6 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <button class="btn" id="png-btn" type="button">⬇ PNG 800×400</button>
         <button class="btn" id="zpl-btn" type="button">⬇ ZPL</button>
       </div>
-      <button class="btn" id="zpl-script-btn" type="button">🖨 Send ZPL to printer (script, no sharing needed)</button>
-      <button class="btn" id="webusb-btn" type="button">🔌 Send ZPL via USB (Edge/Chrome)</button>
       <button class="btn" id="copy-zpl" type="button">⧉ <span data-t="copyZpl">Copy ZPL to clipboard</span></button>
       <div class="grid2">
         <label class="field"><span data-t="resolution">PDF / PNG resolution</span>
@@ -953,6 +970,19 @@ function glabelBuild(t){
       els.push(shapeEl("line",{x:93.4,y:3,w:0.2,h:44,stroke:0.18}));
       els.push(shapeEl("line",{x:88.24,y:3,w:0.2,h:44,stroke:0.18}));
     }
+    if(t.name.startsWith("Odpust")){
+      const lineMm=11*25.4/72*1.2;
+      for(const el of els) if(el.type==="text"&&el.text.includes("Odpustnica")) el.lineHeight=1.2;
+      const texts=els.filter(e=>e.type==="text"&&e.text.includes("Odpustnica"));
+      const squares=els.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
+      squares.forEach((sq,i)=>{
+        const col=i<6?0:1, row=i%6, t=texts[col];
+        const sizeMm=t.size*25.4/72;
+        const lineCentre=t.y+0.5+0.4355*sizeMm+(lineMm-sizeMm)/2;
+        sq.y=Math.round((lineCentre-sq.h/2+row*lineMm)*100)/100;
+        sq.rotation=0;
+      });
+    }
     return {border:Object.assign({},t.border),elements:els};
   };
 }
@@ -1028,6 +1058,18 @@ function applyTemplateItem(item){
         if(el.stroke) el.stroke=Math.max(0.1,round1(el.stroke*scale));
       }
     }
+  }
+  const odpTexts=made.elements.filter(e=>e.type==="text"&&(e.text||"").includes("Odpustnica"));
+  if(odpTexts.length){
+    for(const t of odpTexts) t.lineHeight=1.2;
+    const squares=made.elements.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
+    squares.forEach((sq,i)=>{
+      const col=Math.min(odpTexts.length-1,Math.floor(i/6)), row=i%6, t=odpTexts[col];
+      const sizeMm=t.size*25.4/72, lineMm=sizeMm*1.2;
+      const lineCentre=t.y+0.5+0.4355*sizeMm+(lineMm-sizeMm)/2;
+      sq.y=Math.round((lineCentre-sq.h/2+row*lineMm)*100)/100;
+      sq.rotation=0;
+    });
   }
   state=Object.assign({v:1},keep,made);
   state.elements=state.elements.map(el=>el.type==="text"
@@ -1414,6 +1456,14 @@ function drawPreview(){
   canvas.width=Math.round(cssW*dpr);
   canvas.height=Math.round(cssW/2*dpr);
   drawLabel(pctx,canvas.width/LABEL_W,{guides:true});
+  if(snapGuides.x.length||snapGuides.y.length){
+    const px=canvas.width/LABEL_W;
+    pctx.save(); pctx.strokeStyle="#e11d9f"; pctx.lineWidth=Math.max(1,px*0.18);
+    pctx.setLineDash([px*1.2,px*0.8]);
+    for(const gx of snapGuides.x){ pctx.beginPath(); pctx.moveTo(gx*px,0); pctx.lineTo(gx*px,canvas.height); pctx.stroke(); }
+    for(const gy of snapGuides.y){ pctx.beginPath(); pctx.moveTo(0,gy*px); pctx.lineTo(canvas.width,gy*px); pctx.stroke(); }
+    pctx.restore();
+  }
   positionOverlay();
   updateStatus();
 }
@@ -1687,6 +1737,44 @@ for(const [id,key,min] of [["p-x","x",-20],["p-y","y",-20],["p-w","w",2],["p-h",
 $("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el&&!el.locked){ el.rotation=Number(e.target.value); changed(); } });
 $("centre-h").addEventListener("click",()=>{ const el=sel(); if(el){ el.x=round1((LABEL_W-el.w)/2); syncProps(); changed(); } });
 $("centre-v").addEventListener("click",()=>{ const el=sel(); if(el){ el.y=round1((LABEL_H-el.h)/2); syncProps(); changed(); } });
+function distribute(axis,gap){
+  const els=selEls().filter(e=>!e.locked);
+  if(els.length<2){ toast("Select at least 2 items first"); return; }
+  const horiz=axis==="h";
+  els.sort((a,b)=>horiz?a.x-b.x:a.y-b.y);
+  if(gap===null){
+    if(els.length<3){ toast("Select at least 3 items to distribute evenly"); return; }
+    const first=els[0], last=els[els.length-1];
+    const span=horiz?(last.x+last.w-first.x):(last.y+last.h-first.y);
+    const total=els.reduce((sum,e)=>sum+(horiz?e.w:e.h),0);
+    gap=(span-total)/(els.length-1);
+  }
+  let pos=horiz?els[0].x:els[0].y;
+  for(const e of els){
+    if(horiz) e.x=Math.round(pos*100)/100; else e.y=Math.round(pos*100)/100;
+    pos+=(horiz?e.w:e.h)+gap;
+  }
+  syncProps(); changed(); drawPreview();
+  toast("Spacing applied: "+Math.round(gap*100)/100+" mm gap");
+}
+$("dist-h").addEventListener("click",()=>distribute("h",null));
+$("dist-v").addEventListener("click",()=>distribute("v",null));
+$("gap-h").addEventListener("click",()=>distribute("h",Number($("dist-gap").value)||0));
+$("gap-v").addEventListener("click",()=>distribute("v",Number($("dist-gap").value)||0));
+$("canvas-rot-btn").addEventListener("click",()=>{
+  viewRot=(viewRot+90)%360;
+  const stage=document.querySelector(".stage-inner")||$("label-wrap").parentElement;
+  const wrap=$("label-wrap");
+  if(viewRot===0){ wrap.style.transform=""; wrap.style.margin=""; }
+  else{
+    wrap.style.transform="rotate("+viewRot+"deg) scale(0.62)";
+    wrap.style.margin="18% 0";
+  }
+  $("el-tools").style.transform="translate(-50%,-100%) rotate("+(-viewRot)+"deg)";
+  document.querySelectorAll(".el-handle").forEach(h=>h.style.transform="translate(-50%,-50%) rotate("+(-viewRot)+"deg)");
+  $("canvas-rot-btn").textContent="⤾ Canvas "+viewRot+"°";
+  toast(viewRot?"Canvas rotated "+viewRot+"° for vertical design (print unchanged)":"Canvas back to normal");
+});
 $("dup-el").addEventListener("click",()=>{
   const els=selEls(); if(!els.length) return;
   const gidMap={}, copies=[];
@@ -1881,8 +1969,19 @@ $("lang-btn").addEventListener("click",()=>{
 
 /* ---------------- canvas dragging ---------------- */
 let drag=null;
+let snapGuides={x:[],y:[]};
+let viewRot=0;
 function canvasPos(ev){
   const r=canvas.getBoundingClientRect();
+  if(viewRot===90){
+    return {x:(ev.clientY-r.top)/r.height*LABEL_W, y:(1-(ev.clientX-r.left)/r.width)*LABEL_H};
+  }
+  if(viewRot===270){
+    return {x:(1-(ev.clientY-r.top)/r.height)*LABEL_W, y:(ev.clientX-r.left)/r.width*LABEL_H};
+  }
+  if(viewRot===180){
+    return {x:(1-(ev.clientX-r.left)/r.width)*LABEL_W, y:(1-(ev.clientY-r.top)/r.height)*LABEL_H};
+  }
   return {x:(ev.clientX-r.left)/r.width*LABEL_W, y:(ev.clientY-r.top)/r.height*LABEL_H};
 }
 function localPoint(el,p){
@@ -1936,8 +2035,57 @@ canvas.addEventListener("pointermove",ev=>{
     mq.style.height=(Math.abs(p.y-drag.start.y)/LABEL_H*100)+"%";
     drag.rect={x1:x1,y1:y1,x2:Math.max(drag.start.x,p.x),y2:Math.max(drag.start.y,p.y)};
   }else if(drag.mode==="move"){
-    const dx=snap(p.x-drag.dx), dy=snap(p.y-drag.dy);
-    for(const st of drag.starts){ st.el.x=round1(st.x+dx); st.el.y=round1(st.y+dy); }
+    let dx=p.x-drag.dx, dy=p.y-drag.dy;
+    snapGuides={x:[],y:[]};
+    if(!ev.altKey){
+      const moving=new Set(drag.starts.map(st=>st.el.id));
+      const bboxOf=el=>{
+        const cs=[[0,0],[1,0],[0,1],[1,1]].map(([fx,fy])=>elCorner(el,fx,fy));
+        return {x1:Math.min(...cs.map(c=>c.x)),x2:Math.max(...cs.map(c=>c.x)),
+                y1:Math.min(...cs.map(c=>c.y)),y2:Math.max(...cs.map(c=>c.y))};
+      };
+      const mbs=drag.starts.map(st=>bboxOf(Object.assign({},st.el,{x:st.x,y:st.y})));
+      const bx1=Math.min(...mbs.map(b=>b.x1))+dx, bx2=Math.max(...mbs.map(b=>b.x2))+dx;
+      const by1=Math.min(...mbs.map(b=>b.y1))+dy, by2=Math.max(...mbs.map(b=>b.y2))+dy;
+      const tx=[3,50,97], ty=[3,25,47];
+      for(const o of state.elements){
+        if(o.hidden||moving.has(o.id)) continue;
+        const b=bboxOf(o);
+        tx.push(b.x1,(b.x1+b.x2)/2,b.x2); ty.push(b.y1,(b.y1+b.y2)/2,b.y2);
+        /* snap to each line of a multiline text block, e.g. an Odpust
+           square beside its own Odpustnica/KZZ/Drugo line */
+        if(o.type==="text"&&o.text&&((o.rotation||0)%90===0)){
+          const sizeMm=(o._usedSize||o.size)*25.4/72;
+          const lineMm=sizeMm*(o.lineHeight||1.12);
+          const n=o.text.split("\n").length;
+          let startY=o.y+0.5;
+          if(o.valign==="middle") startY=o.y+(o.h-n*lineMm)/2;
+          if(o.valign==="bottom") startY=o.y+o.h-n*lineMm-0.5;
+          const cx=o.x+o.w/2, cy=o.y+o.h/2, a=(o.rotation||0)*Math.PI/180;
+          for(let i=0;i<n;i++){
+            const ly=startY+i*lineMm+0.4355*sizeMm+(lineMm-sizeMm)/2;
+            const vx=cx-(ly-cy)*Math.sin(a), vy=cy+(ly-cy)*Math.cos(a);
+            if(Math.abs(Math.sin(a))>0.5) tx.push(vx); else ty.push(vy);
+          }
+        }
+      }
+      const TH=0.8;
+      let bestX=null,bestY=null;
+      for(const t of tx) for(const edge of [bx1,(bx1+bx2)/2,bx2]){
+        const d=t-edge; if(Math.abs(d)<=TH&&(!bestX||Math.abs(d)<Math.abs(bestX.d))) bestX={d:d,t:t};
+      }
+      for(const t of ty) for(const edge of [by1,(by1+by2)/2,by2]){
+        const d=t-edge; if(Math.abs(d)<=TH&&(!bestY||Math.abs(d)<Math.abs(bestY.d))) bestY={d:d,t:t};
+      }
+      if(bestX){ dx+=bestX.d; snapGuides.x.push(bestX.t); }
+      if(bestY){ dy+=bestY.d; snapGuides.y.push(bestY.t); }
+      if(!bestX) dx=snap(dx);
+      if(!bestY) dy=snap(dy);
+    }else{ dx=round1(dx); dy=round1(dy); }
+    for(const st of drag.starts){
+      st.el.x=Math.round((st.x+dx)*100)/100;
+      st.el.y=Math.round((st.y+dy)*100)/100;
+    }
     drag.moved=true;
   }else if(drag.mode==="resize"){
     if(drag.starts.length===1){
@@ -1974,6 +2122,7 @@ canvas.addEventListener("pointermove",ev=>{
   syncProps(); drawPreview();
 });
 function endDrag(){
+  snapGuides={x:[],y:[]};
   if(drag&&drag.mode==="marquee"){
     $("marquee").hidden=true;
     if(drag.moved&&drag.rect&&(drag.rect.x2-drag.rect.x1>1||drag.rect.y2-drag.rect.y1>1)){
@@ -2033,7 +2182,7 @@ function positionOverlay(){
   Object.assign($("ov-resize").style,pct({x:clamp(br.x,1,LABEL_W-1),y:clamp(br.y,1,LABEL_H-1)}));
   const lockBtn=$("ov-lock");
   const allLocked=selEls().every(e=>e.locked);
-  lockBtn.textContent=allLocked?"🔒":"🔓";
+  lockBtn.innerHTML=allLocked?"🔒<small>Locked</small>":"🔓<small>Lock</small>";
   lockBtn.classList.toggle("active",allLocked);
   lockBtn.title=allLocked?"Unlock position":"Lock position";
   $("ov-rotate").disabled=allLocked;
@@ -2107,12 +2256,16 @@ document.addEventListener("keydown",ev=>{
     $(ev.shiftKey?"ungroup-els":"group-els").click(); return;
   }
   const el=sel(); if(!el) return;
-  const step=ev.shiftKey?0.1:0.5;
+  const step=ev.altKey?0.01:(ev.shiftKey?1:0.1);
   const movable=selEls().filter(e=>!e.locked);
-  if(ev.key==="ArrowLeft"){ movable.forEach(e=>e.x=round1(e.x-step)); }
-  else if(ev.key==="ArrowRight"){ movable.forEach(e=>e.x=round1(e.x+step)); }
-  else if(ev.key==="ArrowUp"){ movable.forEach(e=>e.y=round1(e.y-step)); }
-  else if(ev.key==="ArrowDown"){ movable.forEach(e=>e.y=round1(e.y+step)); }
+  const arrowDir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];
+  if(arrowDir){
+    let [dx,dy]=arrowDir;
+    if(viewRot===90){ [dx,dy]=[dy,-dx]; }
+    else if(viewRot===180){ dx=-dx; dy=-dy; }
+    else if(viewRot===270){ [dx,dy]=[-dy,dx]; }
+    movable.forEach(e=>{ e.x=Math.round((e.x+dx*step)*100)/100; e.y=Math.round((e.y+dy*step)*100)/100; });
+  }
   else if(ev.key==="Delete"||ev.key==="Backspace"){ $("del-el").click(); return; }
   else return;
   ev.preventDefault(); syncProps(); changed();
@@ -2344,58 +2497,6 @@ $("zpl-btn").addEventListener("click",()=>{
   download(new Blob([buildZPL()],{type:"text/plain"}),fileName("zpl"));
   toast(t("zplDone"));
 });
-$("zpl-script-btn").addEventListener("click",()=>{
-  const zpl=buildZPL();
-  const b64=btoa(unescape(encodeURIComponent(zpl)));
-  const ps=[
-   "$printer = (Get-Printer | Where-Object { $_.Name -match 'ZD220|ZDesigner' } | Select-Object -First 1).Name",
-   "if (-not $printer) { $printer = Read-Host 'Printer name' }",
-   "$zpl = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+b64+"'))",
-   "Add-Type -TypeDefinition @'",
-   "using System; using System.Runtime.InteropServices;",
-   "public class RawPrint {",
-   " [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Ansi)] public class DOCINFO { [MarshalAs(UnmanagedType.LPStr)] public string pDocName; [MarshalAs(UnmanagedType.LPStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPStr)] public string pDataType; }",
-   " [DllImport(\"winspool.Drv\", CharSet=CharSet.Ansi)] public static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);",
-   " [DllImport(\"winspool.Drv\")] public static extern bool ClosePrinter(IntPtr h);",
-   " [DllImport(\"winspool.Drv\", CharSet=CharSet.Ansi)] public static extern bool StartDocPrinter(IntPtr h, int l, DOCINFO di);",
-   " [DllImport(\"winspool.Drv\")] public static extern bool EndDocPrinter(IntPtr h);",
-   " [DllImport(\"winspool.Drv\")] public static extern bool StartPagePrinter(IntPtr h);",
-   " [DllImport(\"winspool.Drv\")] public static extern bool EndPagePrinter(IntPtr h);",
-   " [DllImport(\"winspool.Drv\")] public static extern bool WritePrinter(IntPtr h, IntPtr b, int c, out int w);",
-   " public static bool Send(string printer, byte[] bytes) { IntPtr h; if(!OpenPrinter(printer,out h,IntPtr.Zero)) return false;",
-   "  var di=new DOCINFO{pDocName=\"Zebra label\",pDataType=\"RAW\"}; bool ok=StartDocPrinter(h,1,di);",
-   "  if(ok){ StartPagePrinter(h); IntPtr buf=Marshal.AllocCoTaskMem(bytes.Length); Marshal.Copy(bytes,0,buf,bytes.Length); int w; ok=WritePrinter(h,buf,bytes.Length,out w); Marshal.FreeCoTaskMem(buf); EndPagePrinter(h); EndDocPrinter(h); }",
-   "  ClosePrinter(h); return ok; } }",
-   "'@",
-   "if ([RawPrint]::Send($printer, [Text.Encoding]::UTF8.GetBytes($zpl))) { Write-Host ('Sent to ' + $printer) } else { Write-Host 'Failed - check printer name' }",
-   "pause"
-  ].join("\r\n");
-  const bat="@echo off\r\npowershell -ExecutionPolicy Bypass -Command \"Invoke-Expression ([IO.File]::ReadAllText('%~f0').Split('#'+'PS#')[1])\"\r\nexit /b\r\n#PS#\r\n"+ps+"\r\n";
-  download(new Blob([bat],{type:"text/plain"}),"print-label.bat");
-  toast("Script downloaded: double-click print-label.bat to print");
-});
-$("webusb-btn").addEventListener("click",async()=>{
-  if(!navigator.usb){ toast("WebUSB needs Edge or Chrome on this PC"); return; }
-  try{
-    const dev=await navigator.usb.requestDevice({filters:[{vendorId:0x0A5F}]});
-    await dev.open();
-    if(dev.configuration===null) await dev.selectConfiguration(1);
-    let iface=null, ep=null;
-    for(const i of dev.configuration.interfaces){
-      for(const alt of i.alternates){
-        const out=alt.endpoints.find(e=>e.direction==="out");
-        if(out){ iface=i.interfaceNumber; ep=out.endpointNumber; break; }
-      }
-      if(ep!==null) break;
-    }
-    await dev.claimInterface(iface);
-    const data=new TextEncoder().encode(buildZPL());
-    await dev.transferOut(ep,data);
-    await dev.releaseInterface(iface);
-    await dev.close();
-    toast("Label sent to printer via USB");
-  }catch(e){ toast("USB send failed: "+e.message); }
-});
 $("copy-zpl").addEventListener("click",async()=>{
   try{ await navigator.clipboard.writeText(buildZPL()); toast(t("zplCopied")); }
   catch(e){ download(new Blob([buildZPL()],{type:"text/plain"}),fileName("zpl")); toast(t("zplDone")); }
@@ -2418,7 +2519,7 @@ function toast(msg){
 const LAYOUT_ZONES = ["zone-left","zone-under","zone-right"];
 const DEFAULT_LAYOUT = {
   "zone-left":[],
-  "zone-under":["mod-font","mod-style","mod-position","mod-border","mod-templates","mod-elements","mod-saved","mod-history","mod-output"],
+  "zone-under":["mod-font","mod-style","mod-position","mod-elements","mod-border","mod-templates","mod-saved","mod-history","mod-output"],
   "zone-right":[]
 };
 let groupPickFrom = null;
@@ -2465,7 +2566,7 @@ function serializeLayout(){
   return {v:2,zones:zones,collapsed:collapsed};
 }
 function saveLayout(){
-  try{ localStorage.setItem("zs_layout_v2",JSON.stringify(serializeLayout())); }catch(e){}
+  try{ localStorage.setItem("zs_layout_v3",JSON.stringify(serializeLayout())); }catch(e){}
 }
 function applyLayout(layout){
   /* detach every block, dissolving groups, then rebuild the arrangement */
@@ -2502,8 +2603,9 @@ function applyLayout(layout){
 }
 function loadLayout(){
   try{
-    const raw=localStorage.getItem("zs_layout_v2");
+    const raw=localStorage.getItem("zs_layout_v3");
     if(raw) applyLayout(JSON.parse(raw));
+    else applyLayout(null); /* new default: design sections under the canvas */
   }catch(e){}
 }
 function groupModules(a,b){
@@ -2703,7 +2805,7 @@ function setGroupPick(mod){
   $("reset-layout").addEventListener("click",()=>{
     setGroupPick(null);
     applyLayout(null);
-    try{ localStorage.removeItem("zs_layout_v2"); }catch(e){}
+    try{ localStorage.removeItem("zs_layout_v3"); }catch(e){}
     drawPreview();
     toast(t("layoutReset"));
   });
