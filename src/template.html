@@ -346,9 +346,10 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 <button class="btn small" id="tpl-import" type="button">⬆</button>
 <input type="file" id="tpl-import-file" accept=".json,application/json" hidden>
 </div>
-<div class="tpl-grid" id="templates"></div>
-<h2 data-t="myLabels" style="margin-top:16px">My labels (gLabels)</h2>
+<h2 data-t="myLabels">My labels (gLabels)</h2>
 <div class="tpl-grid" id="my-templates"></div>
+<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Built-in templates</summary>
+<div class="tpl-grid" id="templates" style="margin-top:8px"></div></details>
 
           </div>
     </section>
@@ -1759,6 +1760,18 @@ $("dist-h").addEventListener("click",()=>distribute("h",null));
 $("dist-v").addEventListener("click",()=>distribute("v",null));
 $("gap-h").addEventListener("click",()=>distribute("h",Number($("dist-gap").value)||0));
 $("gap-v").addEventListener("click",()=>distribute("v",Number($("dist-gap").value)||0));
+$("canvas-rot-btn").addEventListener("click",()=>{
+  viewRot=(viewRot+90)%360;
+  const stage=document.querySelector(".stage-inner")||$("label-wrap").parentElement;
+  const wrap=$("label-wrap");
+  if(viewRot===0){ wrap.style.transform=""; wrap.style.margin=""; }
+  else{
+    wrap.style.transform="rotate("+viewRot+"deg) scale(0.62)";
+    wrap.style.margin="18% 0";
+  }
+  $("canvas-rot-btn").textContent="⤾ Canvas "+viewRot+"°";
+  toast(viewRot?"Canvas rotated "+viewRot+"° for vertical design (print unchanged)":"Canvas back to normal");
+});
 $("dup-el").addEventListener("click",()=>{
   const els=selEls(); if(!els.length) return;
   const gidMap={}, copies=[];
@@ -1954,8 +1967,15 @@ $("lang-btn").addEventListener("click",()=>{
 /* ---------------- canvas dragging ---------------- */
 let drag=null;
 let snapGuides={x:[],y:[]};
+let viewRot=0;
 function canvasPos(ev){
   const r=canvas.getBoundingClientRect();
+  if(viewRot===90){
+    return {x:(ev.clientY-r.top)/r.height*LABEL_W, y:(1-(ev.clientX-r.left)/r.width)*LABEL_H};
+  }
+  if(viewRot===270){
+    return {x:(1-(ev.clientY-r.top)/r.height)*LABEL_W, y:(ev.clientX-r.left)/r.width*LABEL_H};
+  }
   return {x:(ev.clientX-r.left)/r.width*LABEL_W, y:(ev.clientY-r.top)/r.height*LABEL_H};
 }
 function localPoint(el,p){
@@ -2489,7 +2509,7 @@ function toast(msg){
 const LAYOUT_ZONES = ["zone-left","zone-under","zone-right"];
 const DEFAULT_LAYOUT = {
   "zone-left":[],
-  "zone-under":["mod-font","mod-style","mod-position","mod-border","mod-templates","mod-elements","mod-saved","mod-history","mod-output"],
+  "zone-under":["mod-font","mod-style","mod-position","mod-elements","mod-border","mod-templates","mod-saved","mod-history","mod-output"],
   "zone-right":[]
 };
 let groupPickFrom = null;
@@ -2536,7 +2556,7 @@ function serializeLayout(){
   return {v:2,zones:zones,collapsed:collapsed};
 }
 function saveLayout(){
-  try{ localStorage.setItem("zs_layout_v2",JSON.stringify(serializeLayout())); }catch(e){}
+  try{ localStorage.setItem("zs_layout_v3",JSON.stringify(serializeLayout())); }catch(e){}
 }
 function applyLayout(layout){
   /* detach every block, dissolving groups, then rebuild the arrangement */
@@ -2573,7 +2593,7 @@ function applyLayout(layout){
 }
 function loadLayout(){
   try{
-    const raw=localStorage.getItem("zs_layout_v2");
+    const raw=localStorage.getItem("zs_layout_v3");
     if(raw) applyLayout(JSON.parse(raw));
   }catch(e){}
 }
@@ -2774,7 +2794,7 @@ function setGroupPick(mod){
   $("reset-layout").addEventListener("click",()=>{
     setGroupPick(null);
     applyLayout(null);
-    try{ localStorage.removeItem("zs_layout_v2"); }catch(e){}
+    try{ localStorage.removeItem("zs_layout_v3"); }catch(e){}
     drawPreview();
     toast(t("layoutReset"));
   });
