@@ -222,15 +222,22 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .el-item[draggable=true]{cursor:grab}
 .el-item.drop-before{box-shadow:0 -2px 0 var(--accent)}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
-.el-tools{position:absolute;display:flex;gap:4px;pointer-events:auto;transform:translate(-50%,-100%)}
-.el-tools button{width:28px;height:28px;border-radius:8px;border:1px solid var(--accent);background:#fff;color:var(--accent);
-  font-size:15px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(20,30,40,.25);padding:0}
-.el-tools button:hover{background:var(--accent-soft)}
+.el-tools{position:absolute;display:flex;gap:2px;pointer-events:auto;transform:translate(-50%,-100%);
+  background:#232a2e;border:2px solid #fff;border-radius:12px;padding:3px;
+  box-shadow:0 4px 16px rgba(0,0,0,.45)}
+.el-tools button{min-width:44px;height:38px;border-radius:9px;border:none;background:transparent;color:#fff;
+  font-size:19px;line-height:1;cursor:pointer;padding:2px 6px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;font-family:inherit}
+.el-tools button small{font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.el-tools button:hover{background:rgba(255,255,255,.18)}
 .el-tools button.active{background:var(--accent);color:#fff}
-.el-handle{position:absolute;width:16px;height:16px;border-radius:4px;background:var(--accent);border:2px solid #fff;
-  box-shadow:0 1px 5px rgba(20,30,40,.4);pointer-events:auto;transform:translate(-50%,-50%);touch-action:none;padding:0}
+.el-tools button#ov-delete{color:#ffb4a2}
+.el-tools button#ov-delete:hover{background:#b3261e;color:#fff}
+.el-handle{position:absolute;width:24px;height:24px;border-radius:7px;background:var(--accent);border:3px solid #fff;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:auto;transform:translate(-50%,-50%);touch-action:none;padding:0;
+  color:#fff;font-size:14px;font-weight:900;line-height:1}
 .el-handle.resize{cursor:nwse-resize}
-.el-handle.rotate{border-radius:50%;cursor:grab;background:#fff;color:var(--accent);font-size:11px;line-height:1}
+.el-handle.rotate{border-radius:50%;cursor:grab;background:#232a2e;color:#fff;font-size:15px}
 .el-handle:disabled,.el-tools button:disabled{opacity:.4;cursor:default}
 canvas#label{display:block;width:100%;height:auto;background:#fff;border-radius:3px;box-shadow:0 3px 14px rgba(20,30,40,.28);touch-action:none;cursor:default}
 .status{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
@@ -438,12 +445,12 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
         <div class="marquee" id="marquee" hidden></div>
         <div class="el-overlay" id="el-overlay" hidden>
           <div class="el-tools" id="el-tools">
-            <button type="button" id="ov-rotate" title="Rotate 90°">⟳</button>
-            <button type="button" id="ov-lock" title="Lock position">🔓</button>
-            <button type="button" id="ov-delete" title="Delete">🗑</button>
+            <button type="button" id="ov-rotate" title="Rotate 90°">⟳<small>Rotate</small></button>
+            <button type="button" id="ov-lock" title="Lock position">🔓<small>Lock</small></button>
+            <button type="button" id="ov-delete" title="Delete">✕<small>Delete</small></button>
           </div>
           <button type="button" class="el-handle rotate" id="ov-rotate-handle" title="Drag to rotate">⟳</button>
-          <button type="button" class="el-handle resize" id="ov-resize" title="Drag to resize"></button>
+          <button type="button" class="el-handle resize" id="ov-resize" title="Drag to resize">⤡</button>
         </div>
       </div>
     </div>
@@ -2161,7 +2168,7 @@ function positionOverlay(){
   Object.assign($("ov-resize").style,pct({x:clamp(br.x,1,LABEL_W-1),y:clamp(br.y,1,LABEL_H-1)}));
   const lockBtn=$("ov-lock");
   const allLocked=selEls().every(e=>e.locked);
-  lockBtn.textContent=allLocked?"🔒":"🔓";
+  lockBtn.innerHTML=allLocked?"🔒<small>Locked</small>":"🔓<small>Lock</small>";
   lockBtn.classList.toggle("active",allLocked);
   lockBtn.title=allLocked?"Unlock position":"Lock position";
   $("ov-rotate").disabled=allLocked;
