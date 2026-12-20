@@ -334,6 +334,7 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 
 <div class="layout-bar">
   <span data-t="layoutHint">Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.</span>
+  <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
   <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
 </div>
@@ -1862,8 +1863,18 @@ $("copies-minus").addEventListener("click",()=>setCopies((state.copies||1)-1));
 $("copies-plus").addEventListener("click",()=>setCopies((state.copies||1)+1));
 $("design-name").addEventListener("input",e=>{ state.name=e.target.value; commit(); });
 $("o-dpi").addEventListener("change",e=>{ state.dpi=Number(e.target.value); commit(); });
-$("o-orient").addEventListener("change",e=>{ try{ localStorage.setItem("zs_print_orient",e.target.value); }catch(err){} });
+const ORIENT_LABELS={"landscape":"Landscape 100x50","rotated":"Rotated 50x100","rotated-ccw":"Rotated other way"};
+function syncOrientBtn(){ const b=$("orient-toggle"); if(b) b.textContent="🔄 Orientation: "+(ORIENT_LABELS[$("o-orient").value]||$("o-orient").value); }
+$("o-orient").addEventListener("change",e=>{ try{ localStorage.setItem("zs_print_orient",e.target.value); }catch(err){} syncOrientBtn(); });
+$("orient-toggle").addEventListener("click",()=>{
+  const order=["landscape","rotated","rotated-ccw"];
+  const next=order[(order.indexOf($("o-orient").value)+1)%order.length];
+  $("o-orient").value=next;
+  $("o-orient").dispatchEvent(new Event("change"));
+  toast("Print orientation: "+ORIENT_LABELS[next]+" (remembered on this computer)");
+});
 try{ $("o-orient").value=localStorage.getItem("zs_print_orient")||"rotated-ccw"; }catch(err){ $("o-orient").value="rotated-ccw"; }
+if(typeof syncOrientBtn==="function") syncOrientBtn();
 $("o-threshold").addEventListener("input",e=>{ state.threshold=clamp(Number(e.target.value)||180,40,250); commit(); });
 $("o-bw").addEventListener("change",e=>{ state.bw=e.target.checked; commit(); });
 $("o-offsetx").addEventListener("input",e=>{ state.offsetX=clamp(Number(e.target.value)||0,-6,6); commit(); });
