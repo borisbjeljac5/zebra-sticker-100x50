@@ -953,6 +953,17 @@ function glabelBuild(t){
       els.push(shapeEl("line",{x:93.4,y:3,w:0.2,h:44,stroke:0.18}));
       els.push(shapeEl("line",{x:88.24,y:3,w:0.2,h:44,stroke:0.18}));
     }
+    if(t.name.startsWith("Odpust")){
+      const lineMm=11*25.4/72*1.2;
+      for(const el of els) if(el.type==="text"&&el.text.includes("Odpustnica")) el.lineHeight=1.2;
+      const texts=els.filter(e=>e.type==="text"&&e.text.includes("Odpustnica"));
+      const squares=els.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
+      squares.forEach((sq,i)=>{
+        const col=i<6?0:1, row=i%6;
+        sq.y=Math.round((texts[col].y+0.44+row*lineMm)*100)/100;
+        sq.rotation=0;
+      });
+    }
     return {border:Object.assign({},t.border),elements:els};
   };
 }
@@ -2107,12 +2118,12 @@ document.addEventListener("keydown",ev=>{
     $(ev.shiftKey?"ungroup-els":"group-els").click(); return;
   }
   const el=sel(); if(!el) return;
-  const step=ev.shiftKey?0.1:0.5;
+  const step=ev.altKey?0.01:(ev.shiftKey?1:0.1);
   const movable=selEls().filter(e=>!e.locked);
-  if(ev.key==="ArrowLeft"){ movable.forEach(e=>e.x=round1(e.x-step)); }
-  else if(ev.key==="ArrowRight"){ movable.forEach(e=>e.x=round1(e.x+step)); }
-  else if(ev.key==="ArrowUp"){ movable.forEach(e=>e.y=round1(e.y-step)); }
-  else if(ev.key==="ArrowDown"){ movable.forEach(e=>e.y=round1(e.y+step)); }
+  if(ev.key==="ArrowLeft"){ movable.forEach(e=>e.x=Math.round((e.x-step)*100)/100); }
+  else if(ev.key==="ArrowRight"){ movable.forEach(e=>e.x=Math.round((e.x+step)*100)/100); }
+  else if(ev.key==="ArrowUp"){ movable.forEach(e=>e.y=Math.round((e.y-step)*100)/100); }
+  else if(ev.key==="ArrowDown"){ movable.forEach(e=>e.y=Math.round((e.y+step)*100)/100); }
   else if(ev.key==="Delete"||ev.key==="Backspace"){ $("del-el").click(); return; }
   else return;
   ev.preventDefault(); syncProps(); changed();
