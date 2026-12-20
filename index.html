@@ -1050,6 +1050,17 @@ function applyTemplateItem(item){
       }
     }
   }
+  const odpTexts=made.elements.filter(e=>e.type==="text"&&(e.text||"").includes("Odpustnica"));
+  if(odpTexts.length){
+    for(const t of odpTexts) t.lineHeight=1.2;
+    const squares=made.elements.filter(e=>e.type==="rect").sort((a,b)=>a.x-b.x||a.y-b.y);
+    squares.forEach((sq,i)=>{
+      const col=Math.min(odpTexts.length-1,Math.floor(i/6)), row=i%6, t=odpTexts[col];
+      const lineMm=t.size*25.4/72*1.2;
+      sq.y=Math.round((t.y+0.7+row*lineMm)*100)/100;
+      sq.rotation=0;
+    });
+  }
   state=Object.assign({v:1},keep,made);
   state.elements=state.elements.map(el=>el.type==="text"
     ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
