@@ -345,6 +345,10 @@ main{align-items:start}
 .module{position:relative !important;left:auto !important;top:auto !important}
 body.free-workspace .module{position:relative !important}
 .stage-panel{position:static !important}
+
+.module{display:flex;flex-direction:column;overflow:hidden !important}
+.module-body{overflow:auto;flex:1;min-height:0;font-size:calc(14px * var(--mod-scale,1))}
+.module-body button,.module-body input,.module-body select,.module-body textarea{font-size:calc(13px * var(--mod-scale,1))}
 </style>
 </head>
 <body>
