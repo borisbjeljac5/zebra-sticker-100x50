@@ -291,6 +291,8 @@ dialog#about-dialog::backdrop{background:rgba(15,30,35,.55)}
 
 body.dragging-module .drop-zone{min-height:120px}
 body.dragging-module .drop-zone:empty{min-height:220px}
+body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stretch}
+.module{max-width:100%}
 </style>
 </head>
 <body>
@@ -867,8 +869,11 @@ function applyLang(){
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el=>{ el.textContent = t(el.dataset.t); });
   $("lang-btn").textContent = lang==="en" ? "SL" : "EN";
-  document.querySelectorAll(".drop-zone").forEach(z=>
-    z.dataset.dropLabel = lang==="sl" ? "Spusti tukaj" : "Drop here");
+  document.querySelectorAll(".drop-zone").forEach(z=>{
+    const side = z.id==="zone-left" ? (lang==="sl" ? " (leva stran)" : " (left side)")
+               : z.id==="zone-right" ? (lang==="sl" ? " (desna stran)" : " (right side)") : "";
+    z.dataset.dropLabel = (lang==="sl" ? "Spusti tukaj" : "Drop sections here") + side;
+  });
   buildTemplates(); renderElList(); syncProps(); drawPreview();
 }
 
@@ -2807,8 +2812,18 @@ function setGroupPick(mod){
 
   $("reset-layout").addEventListener("click",()=>{
     setGroupPick(null);
+    document.body.classList.remove("free-workspace");
+    document.querySelectorAll(".module").forEach(mod=>{
+      mod.style.width=mod.style.height=mod.style.left=mod.style.top="";
+      mod.style.zIndex=mod.style.marginLeft=mod.style.marginTop="";
+    });
     applyLayout(null);
-    try{ localStorage.removeItem("zs_layout_v3"); }catch(e){}
+    try{
+      localStorage.removeItem("zs_layout_v3");
+      localStorage.removeItem("zs_module_sizes");
+      localStorage.removeItem("zs_free");
+      localStorage.removeItem("zs_free_pos");
+    }catch(e){}
     drawPreview();
     toast(t("layoutReset"));
   });
