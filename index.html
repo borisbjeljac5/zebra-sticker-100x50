@@ -1000,11 +1000,12 @@ function buildFontPicker(){
 function textEl(o){ return Object.assign({id:nextId(),type:"text",x:5,y:5,w:90,h:16,text:"Text",
   font:"Noto Sans",size:24,bold:false,italic:false,underline:false,strike:false,align:"center",
   valign:"middle",lineHeight:1.12,letterSpacing:0,uppercase:false,invert:false,autofit:true,
-  rotation:0,hidden:false,locked:false,name:"",group:null,placeholder:"",prefix:"",fieldFormat:""},o||{}); }
+  rotation:0,hidden:false,locked:false,name:"",group:null,layerId:null,placeholder:"",prefix:"",fieldFormat:""},o||{}); }
 function shapeEl(type,o){ return Object.assign({id:nextId(),type:type,x:10,y:22,w:80,h:type==="line"?2:16,
-  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false,locked:false,name:"",group:null,text:"",src:"",format:"CODE128"},o||{}); }
+  stroke:0.5,dash:"solid",fill:false,rotation:0,hidden:false,locked:false,name:"",group:null,layerId:null,text:"",src:"",format:"CODE128"},o||{}); }
 function defaultState(){
   return {v:1,name:t("untitled"),copies:1,dpi:203,threshold:180,bw:true,offsetX:0,offsetY:0,groups:{},
+    layers:[{id:"L1",name:"Layer 1",hidden:false,locked:false}],
     border:{style:"none",width:0.5,inset:2,radius:2.5},
     elements:[
       textEl({x:3,y:3,w:94,h:44,text:"",size:28,align:"left",valign:"top",autofit:true})
@@ -1015,6 +1016,23 @@ let selectedId = state.elements[0].id;
 let selectedIds = new Set([selectedId]);
 const sel = ()=>state.elements.find(e=>e.id===selectedId) || null;
 const selEls = ()=>state.elements.filter(e=>selectedIds.has(e.id));
+const layerOf = el=>(state.layers||[]).find(L=>L.id===el.layerId)||null;
+const effHidden = el=>!!el.hidden||!!(layerOf(el)&&layerOf(el).hidden);
+const effLocked = el=>!!el.locked||!!(layerOf(el)&&layerOf(el).locked);
+function normalizeLayers(){
+  if(!Array.isArray(state.layers)||!state.layers.length){
+    state.layers=[{id:"L1",name:"Layer 1",hidden:false,locked:false}];
+    for(const el of state.elements) el.layerId="L1";
+  }else{
+    const seen=new Set();
+    state.layers=state.layers.filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id));
+    if(!state.layers.length) state.layers=[{id:"L1",name:"Layer 1",hidden:false,locked:false}];
+    for(const L of state.layers){ L.name=L.name||"Layer"; L.hidden=!!L.hidden; L.locked=!!L.locked; }
+    const ids=new Set(state.layers.map(L=>L.id));
+    for(const el of state.elements) if(!ids.has(el.layerId)) el.layerId=state.layers[0].id;
+  }
+  for(const el of state.elements) delete el._layerChecked;
+}
 function setSelection(ids,primary){
   selectedIds=new Set(ids);
   selectedId=(primary!==undefined&&selectedIds.has(primary))?primary:(ids.length?ids[ids.length-1]:null);
@@ -1194,6 +1212,7 @@ function applyTemplateItem(item){
   state=Object.assign({v:1},keep,made);
   state.elements=state.elements.map(el=>el.type==="text"
     ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
+  normalizeLayers();
   try{
     const locks=(JSON.parse(localStorage.getItem("zs_tpl_locks")||"{}"))[item.id];
     if(Array.isArray(locks)) state.elements.forEach((el,i)=>{ el.locked=!!locks[i]; });
@@ -1203,7 +1222,9 @@ function applyTemplateItem(item){
   const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
 }
 function currentDesign(){
+  normalizeLayers();
   return {border:JSON.parse(JSON.stringify(state.border)),
+          layers:JSON.parse(JSON.stringify(state.layers)),
           elements:JSON.parse(JSON.stringify(state.elements))};
 }
 function saveAsTemplate(existingId){
@@ -1589,7 +1610,7 @@ function drawLabel(ctx,px,opts){
   previewMode=!!opts.guides;
   drawBorder(ctx,px,!opts.output);
   for(const el of state.elements){
-    if(el.hidden) continue;
+    if(effHidden(el)) continue;
     ctx.save();
     if(el.rotation){
       const cx=(el.x+el.w/2)*px, cy=(el.y+el.h/2)*px;
@@ -1611,14 +1632,14 @@ function drawLabel(ctx,px,opts){
       ctx.strokeRect(3*px,3*px,(LABEL_W-6)*px,(LABEL_H-6)*px); ctx.restore();
     }
     for(const el of selEls()){
-      if(el.hidden) continue;
+      if(effHidden(el)) continue;
       ctx.save();
       if(el.rotation){
         const cx=(el.x+el.w/2)*px, cy=(el.y+el.h/2)*px;
         ctx.translate(cx,cy); ctx.rotate(el.rotation*Math.PI/180); ctx.translate(-cx,-cy);
       }
-      ctx.strokeStyle=el.locked?"#b45309":accentColor(); ctx.lineWidth=el.id===selectedId?2:1.4;
-      ctx.setLineDash(el.locked?[6,4]:[]);
+      ctx.strokeStyle=effLocked(el)?"#b45309":accentColor(); ctx.lineWidth=el.id===selectedId?2:1.4;
+      ctx.setLineDash(effLocked(el)?[6,4]:[]);
       ctx.strokeRect(el.x*px,el.y*px,el.w*px,el.h*px);
       ctx.restore();
     }
@@ -1643,10 +1664,7 @@ function drawPreview(){
     pctx.strokeStyle="rgba(120,130,140,.75)"; pctx.lineWidth=1;
     pctx.setLineDash([4,3]);
     for(const el of state.elements){
-      if(el.hidden) continue;
-      const li=(state.layers||[]).findIndex(L=>L.id===el.layerId);
-      pctx.strokeStyle=li>=0&&window.__zsLayerColor?window.__zsLayerColor(state.layers[li],li):"rgba(120,130,140,.75)";
-      pctx.lineWidth=li>=0?2:1;
+      if(effHidden(el)) continue;
       const cs=[[0,0],[1,0],[1,1],[0,1]].map(([fx,fy])=>elCorner(el,fx,fy));
       pctx.beginPath();
       cs.forEach((c,i)=>i?pctx.lineTo(c.x*px2,c.y*px2):pctx.moveTo(c.x*px2,c.y*px2));
@@ -1657,7 +1675,7 @@ function drawPreview(){
   (function(){
     const px=canvas.width/LABEL_W;
     for(const el of state.elements){
-      if(!el.locked||el.hidden) continue;
+      if(!effLocked(el)||effHidden(el)) continue;
       const c=elCorner(el,0,0), x=c.x*px, y=c.y*px, r=Math.max(9,px*1.6);
       pctx.save();
       pctx.beginPath(); pctx.arc(x,y,r,0,Math.PI*2);
@@ -1753,19 +1771,25 @@ function renderElList(){
       if(state.groups[el.group].collapsed) return;
     }
     const b=document.createElement("button"); b.type="button"; b.draggable=true;
-    b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"")+(el.hidden?" is-hidden":"");
+    b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"")+(effHidden(el)?" is-hidden":"");
     const kind=document.createElement("span"); kind.className="kind";
     kind.textContent=el.type==="text"?"T":el.type==="line"?"—":el.type==="rect"?"▭":el.type==="barcode"?"▦":el.type==="qr"?"▩":el.type==="image"?"🖼":el.type==="rfid"?"📡":"◯";
     const tx=document.createElement("span"); tx.className="t";
     tx.textContent=el.name||elLabel(el);
-    if(el.hidden) tx.style.opacity=".45";
+    if(effHidden(el)) tx.style.opacity=".45";
+    const ltag=document.createElement("span"); ltag.className="layer-tag";
+    ltag.textContent=layerOf(el)?layerOf(el).name:""; ltag.title="Layer";
+    ltag.style.cssText="opacity:.55;font-size:.82em;white-space:nowrap";
     const lock=document.createElement("span"); lock.className="lock-ic";
-    lock.textContent=el.locked?"🔒":"🔓"; lock.title="Lock / unlock position";
-    lock.addEventListener("click",ev=>{ ev.stopPropagation(); el.locked=!el.locked;
+    lock.textContent=effLocked(el)?"🔒":"🔓";
+    lock.title=(layerOf(el)&&layerOf(el).locked)?"Locked by its layer":"Lock / unlock position";
+    lock.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(layerOf(el)&&layerOf(el).locked){ toast("Unlock the layer first: "+layerOf(el).name); return; }
+      el.locked=!el.locked;
       saveTplLocks(); commit(); renderElList(); drawPreview(); });
     const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
     eye.addEventListener("click",ev=>{ ev.stopPropagation(); el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
-    b.append(kind,tx,lock,eye);
+    b.append(kind,tx,ltag,lock,eye);
     b.addEventListener("click",ev=>{
       if(ev.ctrlKey||ev.metaKey||ev.shiftKey){
         const ids=new Set(selectedIds);
@@ -1804,7 +1828,7 @@ function renderElList(){
 
 /* ---------------- history + autosave ---------------- */
 let undoStack=[], redoStack=[], commitTimer=null;
-function snapshot(){ return JSON.stringify(state); }
+function snapshot(){ return JSON.stringify(state,(k,v)=>k==="_layerChecked"?undefined:v); }
 function commit(immediate){
   const push=()=>{
     const s=snapshot();
@@ -1828,6 +1852,7 @@ function restore(json){
     state.border=Object.assign({style:"solid",width:0.5,inset:2,radius:2},state.border);
     state.elements=state.elements.map(el=>el.type==="text"
       ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
+    normalizeLayers();
     pruneSelection(); if(!sel()&&state.elements.length) setSelection([state.elements[0].id]);
     syncAll();
     try{ localStorage.setItem("zs_autosave",snapshot()); }catch(e){}
@@ -1955,11 +1980,11 @@ $("p-fill").addEventListener("change",e=>{ const el=sel(); if(el){ el.fill=e.tar
 for(const [id,key,min] of [["p-x","x",-20],["p-y","y",-20],["p-w","w",2],["p-h","h",2]]){
   $(id).addEventListener("input",e=>{ const el=sel(); if(el){ el[key]=Math.max(min,Number(e.target.value)||0); changed(); } });
 }
-$("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el&&!el.locked){ el.rotation=Number(e.target.value); changed(); } });
+$("p-rotation").addEventListener("change",e=>{ const el=sel(); if(el&&!effLocked(el)){ el.rotation=Number(e.target.value); changed(); } });
 $("centre-h").addEventListener("click",()=>{ const el=sel(); if(el){ el.x=round1((LABEL_W-el.w)/2); syncProps(); changed(); } });
 $("centre-v").addEventListener("click",()=>{ const el=sel(); if(el){ el.y=round1((LABEL_H-el.h)/2); syncProps(); changed(); } });
 function distribute(axis,gap){
-  const els=selEls().filter(e=>!e.locked);
+  const els=selEls().filter(e=>!effLocked(e));
   if(els.length<2){ toast("Select at least 2 items first"); return; }
   const horiz=axis==="h";
   els.sort((a,b)=>horiz?a.x-b.x:a.y-b.y);
@@ -2054,7 +2079,15 @@ function moveLayer(dir){
 $("up-el").addEventListener("click",()=>moveLayer(1));
 $("down-el").addEventListener("click",()=>moveLayer(-1));
 /* add elements */
-function addEl(el){ state.elements.push(el); setSelection([el.id]); commit(true); syncAll(); return el; }
+function addEl(el){
+  normalizeLayers();
+  const L=state.layers.find(x=>x.id===window.__zsActiveLayer)||state.layers[0];
+  el.layerId=L.id;
+  state.elements.push(el); setSelection([el.id]); commit(true); syncAll();
+  if(L.hidden) toast("Added to hidden layer "+L.name);
+  else if(L.locked) toast("Added to locked layer "+L.name);
+  return el;
+}
 function insertTextbox(x,y){
   addEl(textEl({x:x===undefined?10:x,y:y===undefined?18:y,w:80,h:14,text:"New text",size:20,bold:true}));
   const ta=$("p-text"); ta.focus(); ta.select();
@@ -2063,7 +2096,7 @@ $("add-text").addEventListener("click",()=>insertTextbox());
 $("add-textbox").addEventListener("click",()=>insertTextbox());
 $("label").addEventListener("dblclick",e=>{
   const pos=canvasPos(e);
-  const inside=state.elements.some(el=>!el.hidden&&pos.x>=el.x&&pos.x<=el.x+el.w&&pos.y>=el.y&&pos.y<=el.y+el.h);
+  const inside=state.elements.some(el=>!effHidden(el)&&pos.x>=el.x&&pos.x<=el.x+el.w&&pos.y>=el.y&&pos.y<=el.y+el.h);
   if(!inside)
     insertTextbox(Math.max(3,Math.min(17,pos.x-40)),Math.max(3,Math.min(33,pos.y-7)));
 });
@@ -2219,7 +2252,7 @@ function pointInEl(el,p){
 canvas.addEventListener("pointerdown",ev=>{
   const p=canvasPos(ev);
   for(let i=state.elements.length-1;i>=0;i--){
-    const el=state.elements[i]; if(el.hidden) continue;
+    const el=state.elements[i]; if(effHidden(el)) continue;
     if(pointInEl(el,p)){
       if(ev.ctrlKey||ev.metaKey||ev.shiftKey){
         const ids=new Set(selectedIds);
@@ -2233,7 +2266,7 @@ canvas.addEventListener("pointerdown",ev=>{
       }else if(!selectedIds.has(el.id)) setSelection([el.id]);
       else selectedId=el.id;
       renderElList(); syncProps(); drawPreview();
-      const movable=selEls().filter(e=>!e.locked);
+      const movable=selEls().filter(e=>!effLocked(e));
       if(movable.length){
         drag={mode:"move",el:el,dx:p.x,dy:p.y,moved:false,
           collapseTo:(selectedIds.size>1&&!el.group)?el.id:null,
@@ -2353,7 +2386,7 @@ function endDrag(){
     if(drag.moved&&drag.rect&&(drag.rect.x2-drag.rect.x1>1||drag.rect.y2-drag.rect.y1>1)){
       const r=drag.rect;
       const hit=state.elements.filter(el=>{
-        if(el.hidden) return false;
+        if(effHidden(el)) return false;
         const cs=[[0,0],[1,0],[0,1],[1,1]].map(([fx,fy])=>elCorner(el,fx,fy));
         const xs=cs.map(c=>c.x), ys=cs.map(c=>c.y);
         return Math.max(...xs)>=r.x1&&Math.min(...xs)<=r.x2&&
@@ -2380,7 +2413,7 @@ function elCorner(el,fx,fy){
   return {x:cx+dx*Math.cos(a)-dy*Math.sin(a), y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
 }
 function selBBox(){
-  const els=selEls().filter(e=>!e.hidden); if(!els.length) return null;
+  const els=selEls().filter(e=>!effHidden(e)); if(!els.length) return null;
   let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
   for(const el of els) for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1]]){
     const c=elCorner(el,fx,fy);
@@ -2406,7 +2439,7 @@ function positionOverlay(){
   Object.assign(rh.style,pct({x:clamp(rp.x,2,LABEL_W-2),y:clamp(rp.y,2,LABEL_H-2)}));
   Object.assign($("ov-resize").style,pct({x:clamp(br.x,1,LABEL_W-1),y:clamp(br.y,1,LABEL_H-1)}));
   const lockBtn=$("ov-lock");
-  const allLocked=selEls().every(e=>e.locked);
+  const allLocked=selEls().every(e=>effLocked(e));
   lockBtn.innerHTML=allLocked?"🔒<small>Locked</small>":"🔓<small>Lock</small>";
   lockBtn.classList.toggle("active",allLocked);
   lockBtn.title=allLocked?"Unlock position":"Lock position";
@@ -2417,6 +2450,7 @@ function positionOverlay(){
 $("ov-delete").addEventListener("click",()=>{ if(sel()) $("del-el").click(); });
 $("ov-lock").addEventListener("click",()=>{
   const els=selEls(); if(!els.length) return;
+  if(els.some(e=>layerOf(e)&&layerOf(e).locked)){ toast("Unlock the layer first"); return; }
   const lock=!els.every(e=>e.locked);
   els.forEach(e=>e.locked=lock);
   saveTplLocks();
@@ -2424,7 +2458,7 @@ $("ov-lock").addEventListener("click",()=>{
   toast(lock?"Position locked":"Position unlocked");
 });
 $("ov-rotate").addEventListener("click",()=>{
-  const els=selEls().filter(e=>!e.locked); if(!els.length) return;
+  const els=selEls().filter(e=>!effLocked(e)); if(!els.length) return;
   const bb=selBBox();
   for(const el of els){
     const cx=el.x+el.w/2, cy=el.y+el.h/2;
@@ -2436,10 +2470,10 @@ $("ov-rotate").addEventListener("click",()=>{
 });
 for(const [id,mode] of [["ov-resize","resize"],["ov-rotate-handle","rotate"]]){
   $(id).addEventListener("pointerdown",ev=>{
-    const el=sel(); if(!el||selEls().every(e=>e.locked)) return;
+    const el=sel(); if(!el||selEls().every(e=>effLocked(e))) return;
     ev.preventDefault(); ev.stopPropagation();
     drag={mode:mode,el:el,moved:false,bb:selBBox(),
-      starts:selEls().filter(e=>!e.locked).map(e=>({el:e,x:e.x,y:e.y,w:e.w,h:e.h,rotation:e.rotation||0}))};
+      starts:selEls().filter(e=>!effLocked(e)).map(e=>({el:e,x:e.x,y:e.y,w:e.w,h:e.h,rotation:e.rotation||0}))};
     const move=e2=>{
       if(!drag) return;
       canvas.dispatchEvent(new PointerEvent("pointermove",e2));
@@ -2474,7 +2508,7 @@ document.addEventListener("keydown",ev=>{
     return;
   }
   if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="a"){
-    ev.preventDefault(); setSelection(state.elements.filter(e=>!e.hidden).map(e=>e.id));
+    ev.preventDefault(); setSelection(state.elements.filter(e=>!effHidden(e)).map(e=>e.id));
     renderElList(); syncProps(); drawPreview(); return;
   }
   if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="g"){
@@ -2483,7 +2517,7 @@ document.addEventListener("keydown",ev=>{
   }
   const el=sel(); if(!el) return;
   const step=ev.altKey?0.01:(ev.shiftKey?1:0.1);
-  const movable=selEls().filter(e=>!e.locked);
+  const movable=selEls().filter(e=>!effLocked(e));
   const arrowDir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];
   if(arrowDir){
     let [dx,dy]=arrowDir;
@@ -2714,7 +2748,7 @@ function buildZPL(){
     }
   }
   const total=bytesPerRow*c.height;
-  const rfid=state.elements.filter(e=>e.type==="rfid"&&!e.hidden)
+  const rfid=state.elements.filter(e=>e.type==="rfid"&&!effHidden(e))
     .map(e=>"^RFW,H,1,2,1^FD"+expandVars(e.text||"").replace(/[^0-9A-Fa-f]/g,"")+"^FS\n").join("");
   return "^XA\n^CI28\n^PW800\n^LL400\n^LH0,0\n"+rfid+"^FO0,0^GFA,"+total+","+total+","+bytesPerRow+","+hex+"^FS\n^PQ"+
     clamp(state.copies||1,1,999)+"\n^XZ\n";
@@ -3319,7 +3353,7 @@ $("help-btn").addEventListener("click",()=>{
       n:"ns-resize",s:"ns-resize",e:"ew-resize",w:"ew-resize"}[d];
     ov.appendChild(b); handles[d]=b;
     b.addEventListener("pointerdown",ev=>{
-      const el=sel(); if(!el||el.locked) return;
+      const el=sel(); if(!el||effLocked(el)) return;
       ev.preventDefault(); ev.stopPropagation();
       const start=canvasPos(ev), o={x:el.x,y:el.y,w:el.w,h:el.h};
       const move=e2=>{
@@ -3353,11 +3387,11 @@ $("help-btn").addEventListener("click",()=>{
       const [fx,fy]=pts[d];
       const pt=multi?{x:bb.x+bb.w*fx,y:bb.y+bb.h*fy}:elCorner(el,fx,fy);
       Object.assign(handles[d].style,pct(pt));
-      handles[d].style.display=(el.locked||multi)?"none":"";
+      handles[d].style.display=(effLocked(el)||multi)?"none":"";
     }
     const tl=multi?{x:bb.x,y:bb.y}:elCorner(el,0,0);
     Object.assign(badge.style,pct(tl));
-    badge.hidden=!selEls().every(e=>e.locked);
+    badge.hidden=!selEls().every(e=>effLocked(e));
   };
 })();
 
@@ -3705,7 +3739,9 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     for(const src of clipboard){
       const el=JSON.parse(JSON.stringify(src));
       el.id=nextId(); el.x+=3*pasteCount; el.y+=3*pasteCount;
-      el.locked=false; delete el.group;
+      el.locked=false; delete el.group; delete el._layerChecked;
+      normalizeLayers();
+      el.layerId=(state.layers.find(x=>x.id===window.__zsActiveLayer)||state.layers[0]).id;
       state.elements.push(el); ids.push(el.id);
     }
     setSelection(ids); commit(true); renderElList(); syncProps(); drawPreview();
@@ -3794,20 +3830,20 @@ setInterval(()=>{
 
 /* ---- Photoshop-style layers: elements live inside layers ---- */
 (function(){
-  function ensureLayers(){
-    if(!state.layers||!state.layers.length)
-      state.layers=[{id:"L1",name:"Layer 1",hidden:false,locked:false}];
-    for(const el of state.elements) if(!el.layerId) el.layerId=state.layers[0].id;
-  }
+  function ensureLayers(){ normalizeLayers(); }
   window.__zsEnsureLayers=ensureLayers;
   const bar=document.createElement("div");
   bar.className="row"; bar.style.marginBottom="6px";
   bar.innerHTML='<button class="btn small" id="add-layer" type="button">＋ New layer</button>'+
     '<select id="active-layer" title="Active layer for new elements"></select>';
   $("el-list").before(bar);
+  let lastBarSig="";
   function syncLayerBar(){
     ensureLayers();
     const sel2=$("active-layer"); const cur=sel2.value||state.layers[0].id;
+    const sig=JSON.stringify(state.layers)+"|"+cur;
+    if(sig===lastBarSig){ window.__zsActiveLayer=sel2.value; return; }
+    lastBarSig=sig;
     sel2.innerHTML="";
     for(const L of state.layers){
       const o=document.createElement("option"); o.value=L.id;
@@ -3820,31 +3856,17 @@ setInterval(()=>{
   $("active-layer").addEventListener("change",e=>{ window.__zsActiveLayer=e.target.value; });
   $("add-layer").addEventListener("click",()=>{
     ensureLayers();
-    const n=state.layers.length+1;
+    const used=new Set(state.layers.map(x=>x.name));
+    let n=state.layers.length+1; while(used.has("Layer "+n)) n++;
     const L={id:"L"+Date.now(),name:"Layer "+n,hidden:false,locked:false};
     state.layers.push(L);
     syncLayerBar(); $("active-layer").value=L.id; window.__zsActiveLayer=L.id;
     commit(true); renderElList();
     toast(L.name+" created, new elements go here");
   });
-  /* new elements join active layer */
-  const origPush=Array.prototype.push;
-  setInterval(()=>{
-    ensureLayers();
-    for(const el of state.elements){
-      if(el._layerChecked) continue;
-      el._layerChecked=true;
-      if(!el.layerId) el.layerId=window.__zsActiveLayer||state.layers[0].id;
-    }
-    /* layer hidden/locked cascade */
-    for(const L of state.layers){
-      for(const el of state.elements.filter(e=>e.layerId===L.id)){
-        if(L.hidden) el.hidden=true;
-        if(L.locked) el.locked=true;
-      }
-    }
-    syncLayerBar();
-  },800);
+  /* keep the picker in step after template/restore/undo swaps state;
+     layer hide/lock is effective state only, element flags stay their own */
+  setInterval(()=>{ ensureLayers(); syncLayerBar(); },800);
   /* right-click layer bar: rename/hide/lock/delete layer */
   bar.addEventListener("contextmenu",e=>{
     e.preventDefault(); ensureLayers();
@@ -3856,19 +3878,20 @@ setInterval(()=>{
       ["✏️ Rename layer",()=>{ const n=prompt("Layer name",L.name);
         if(n&&n.trim()){ L.name=n.trim(); commit(true); syncLayerBar(); } }],
       [L.hidden?"👁 Show layer":"🙈 Hide layer",()=>{ L.hidden=!L.hidden;
-        state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.hidden=L.hidden);
         commit(true); renderElList(); drawPreview(); syncLayerBar(); }],
       [L.locked?"🔓 Unlock layer":"🔒 Lock layer",()=>{ L.locked=!L.locked;
-        state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.locked=L.locked);
         commit(true); renderElList(); drawPreview(); syncLayerBar(); }],
       ["➡ Move selected element(s) to this layer",()=>{
-        selEls().forEach(x=>x.layerId=L.id); commit(true); renderElList();
-        toast("Moved to "+L.name); }],
+        selEls().forEach(x=>x.layerId=L.id); commit(true); renderElList(); drawPreview();
+        toast("Moved to "+L.name+(L.hidden?" (hidden)":L.locked?" (locked)":"")); }],
       ["🗑 Delete layer",()=>{ if(state.layers.length<2){ toast("Keep at least one layer"); return; }
         if(!confirm("Delete "+L.name+" and its elements?")) return;
         state.elements=state.elements.filter(x=>x.layerId!==L.id);
         state.layers=state.layers.filter(x=>x.id!==L.id);
-        commit(true); renderElList(); drawPreview(); syncLayerBar(); }]
+        pruneSelection();
+        if(!sel()&&state.elements.length) setSelection([state.elements[state.elements.length-1].id]);
+        window.__zsActiveLayer=state.layers[0].id;
+        commit(true); renderElList(); syncProps(); drawPreview(); syncLayerBar(); }]
     ];
     for(const [label,fn] of items){
       const b=document.createElement("button"); b.type="button"; b.textContent=label;
