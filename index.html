@@ -322,6 +322,9 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
 
 .module.collapsed{height:auto !important;min-height:0 !important}
 .module.collapsed .module-body{display:none !important}
+#help{display:none !important}
+#help-dialog{max-width:560px;border:none;border-radius:16px;padding:22px}
+#help-dialog::backdrop{background:rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -3323,6 +3326,18 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   refreshPresetList();
   if(Object.keys(remote).length&&JSON.stringify(merged)!==JSON.stringify(remote)) syncDesigns();
 }).catch(()=>{});
+
+
+(function(){
+  const dlg=document.createElement("dialog"); dlg.id="help-dialog";
+  dlg.innerHTML="<h3>Printing on the ZD220 — one-time setup & tips</h3>"+
+    document.querySelector("#help ol").outerHTML+
+    '<button class="btn" id="help-dialog-close" type="button">Close</button>';
+  document.body.appendChild(dlg);
+  $("help-btn").addEventListener("click",()=>dlg.showModal());
+  dlg.querySelector("#help-dialog-close").addEventListener("click",()=>dlg.close());
+  dlg.addEventListener("click",e=>{ if(e.target===dlg) dlg.close(); });
+})();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
