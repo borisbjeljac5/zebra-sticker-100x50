@@ -506,6 +506,7 @@ main{position:relative}
           <div class="el-tools" id="el-tools">
             <button type="button" id="ov-rotate" title="Rotate 90°">⟳<small>Rotate</small></button>
             <button type="button" id="ov-lock" title="Lock position">🔓<small>Lock</small></button>
+            <button type="button" id="ov-copy" title="Copy element">⧉<small>Copy</small></button>
             <button type="button" id="ov-delete" title="Delete">✕<small>Delete</small></button>
           </div>
           <button type="button" class="el-handle rotate" id="ov-rotate-handle" title="Drag to rotate">⟳</button>
@@ -3705,6 +3706,9 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
 
 $("copy-textbox").addEventListener("click",()=>window.__zsCopy&&window.__zsCopy());
 $("paste-textbox").addEventListener("click",()=>window.__zsPaste&&window.__zsPaste());
+
+
+$("ov-copy").addEventListener("click",()=>window.__zsCopy&&window.__zsCopy());
 
 /* ---------------- init ---------------- */
 buildFontPicker();
