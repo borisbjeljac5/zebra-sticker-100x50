@@ -346,6 +346,8 @@ body.free-workspace .block-handle{display:block}
 .block-handle[data-dir="ne"]{top:-7px;right:-7px;cursor:nesw-resize}
 .block-handle[data-dir="sw"]{bottom:-7px;left:-7px;cursor:nesw-resize}
 .block-handle[data-dir="se"]{bottom:-7px;right:-7px;cursor:nwse-resize}
+main{position:relative}
+.module[style*='left']{position:absolute}
 </style>
 </head>
 <body>
@@ -3160,10 +3162,8 @@ tplSyncLoad();
   function disable(){
     document.body.classList.remove("free-workspace");
     document.querySelectorAll(".module").forEach(mod=>{
-      mod.style.left=""; mod.style.top=""; mod.style.zIndex=""; mod.style.position="";
+      if(mod.style.left){ mod.style.position="absolute"; }
     });
-    try{ localStorage.removeItem("zs_free_pos"); }catch(e){}
-    pos={};
     try{ localStorage.setItem("zs_free","0"); }catch(e){}
   }
   $("free-workspace").addEventListener("click",()=>{
