@@ -3652,6 +3652,55 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   header.after(panel); header.after(bar);
 })();
 
+
+/* ---- copy/paste elements, right-click on label ---- */
+(function(){
+  let clipboard=null;
+  function copyEls(){
+    const els=selEls(); if(!els.length) return;
+    clipboard=JSON.parse(JSON.stringify(els));
+    toast("Copied "+els.length+" element(s)");
+  }
+  function pasteEls(){
+    if(!clipboard||!clipboard.length) return;
+    const ids=[];
+    for(const src of clipboard){
+      const el=JSON.parse(JSON.stringify(src));
+      el.id=uid(); el.x+=3; el.y+=3; delete el.group;
+      state.elements.push(el); ids.push(el.id);
+    }
+    setSelection(ids); commit(true); renderElList(); syncProps(); drawPreview();
+  }
+  window.__zsCopy=copyEls; window.__zsPaste=pasteEls;
+  document.addEventListener("keydown",e=>{
+    const typing=e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+    if(typing) return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="c"){ e.preventDefault(); copyEls(); }
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="v"){ e.preventDefault(); pasteEls(); }
+  });
+  const canvas=$("preview");
+  canvas.addEventListener("contextmenu",e=>{
+    e.preventDefault();
+    document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
+    const menu=document.createElement("div"); menu.id="ctx-menu";
+    const items=[
+      ["⧉ Copy element(s)",copyEls],
+      ["📋 Paste",pasteEls],
+      ["⧉ Duplicate",()=>$("dup-el").click()],
+      ["🗑 Delete",()=>$("del-el").click()]
+    ];
+    for(const [label,fn] of items){
+      const b=document.createElement("button"); b.type="button"; b.textContent=label;
+      b.addEventListener("click",ev=>{ ev.stopPropagation(); menu.remove(); fn(); });
+      menu.appendChild(b);
+    }
+    document.body.appendChild(menu);
+    menu.style.left=Math.min(e.clientX,innerWidth-210)+"px";
+    menu.style.top=Math.min(e.clientY,innerHeight-180)+"px";
+    document.addEventListener("click",()=>menu.remove(),{once:true});
+  });
+})();
+
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
