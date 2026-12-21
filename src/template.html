@@ -3748,6 +3748,7 @@ document.addEventListener("pointerdown",e=>{
     if(el&&el.group&&state.groups&&state.groups[el.group]){
       const ids=state.elements.filter(x=>x.group===el.group).map(x=>x.id);
       setSelection(ids); renderElList(); syncProps(); drawPreview();
+      e.stopPropagation(); e.preventDefault();
     }
   },true);
   const ovLink=$("ov-link");
