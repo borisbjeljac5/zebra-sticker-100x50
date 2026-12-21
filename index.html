@@ -3251,6 +3251,23 @@ $("outlines-btn").addEventListener("click",()=>{
 });
 syncOutlinesBtn();
 
+
+/* ---- saved designs sync across computers (Cloudflare KV, PIN-gated) ---- */
+function syncDesigns(){
+  fetch("/api/designs",{method:"PUT",headers:{"content-type":"application/json"},
+    body:localStorage.getItem("zs_presets")||"{}"}).catch(()=>{});
+}
+$("save-preset").addEventListener("click",()=>setTimeout(syncDesigns,50));
+$("delete-preset").addEventListener("click",()=>setTimeout(syncDesigns,50));
+fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
+  if(!remote||typeof remote!=="object") return;
+  const local=loadPresets();
+  const merged=Object.assign({},remote,local);
+  try{ localStorage.setItem("zs_presets",JSON.stringify(merged)); }catch(e){}
+  refreshPresetList();
+  if(Object.keys(remote).length&&JSON.stringify(merged)!==JSON.stringify(remote)) syncDesigns();
+}).catch(()=>{});
+
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
