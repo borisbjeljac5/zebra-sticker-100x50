@@ -3139,7 +3139,7 @@ tplSyncLoad();
     document.body.classList.add("free-workspace");
     captured.forEach(({mod,x,y,w})=>{
       if(!mod.style.width) mod.style.width=w+"px";
-      place(mod,pos[mod.id]?pos[mod.id].x:x,pos[mod.id]?pos[mod.id].y:y);
+      place(mod,x,y);
       mod.style.zIndex=++zTop;
     });
     try{ localStorage.setItem("zs_free","1"); }catch(e){}
@@ -3147,8 +3147,10 @@ tplSyncLoad();
   function disable(){
     document.body.classList.remove("free-workspace");
     document.querySelectorAll(".module").forEach(mod=>{
-      mod.style.left=""; mod.style.top=""; mod.style.zIndex="";
+      mod.style.left=""; mod.style.top=""; mod.style.zIndex=""; mod.style.position="";
     });
+    try{ localStorage.removeItem("zs_free_pos"); }catch(e){}
+    pos={};
     try{ localStorage.setItem("zs_free","0"); }catch(e){}
   }
   $("free-workspace").addEventListener("click",()=>{
@@ -3423,7 +3425,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   /* restore preview position */
   try{
     const pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}");
-    if(pos["mod-preview"]){
+    if(pos["mod-preview"]&&document.body.classList.contains("free-workspace")){
       const pv=$("mod-preview");
       pv.style.position="absolute";
       pv.style.left=pos["mod-preview"].x+"px";
