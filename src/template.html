@@ -2455,7 +2455,7 @@ document.addEventListener("keydown",ev=>{
     else if(viewRot===270){ [dx,dy]=[-dy,dx]; }
     movable.forEach(e=>{ e.x=Math.round((e.x+dx*step)*100)/100; e.y=Math.round((e.y+dy*step)*100)/100; });
   }
-  else if(ev.key==="Delete"||ev.key==="Backspace"){ $("del-el").click(); return; }
+  else if((ev.key==="Delete"||ev.key==="Backspace")&&!ev.target.isContentEditable&&!/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)){ $("del-el").click(); return; }
   else return;
   ev.preventDefault(); syncProps(); changed();
 });
