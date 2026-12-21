@@ -3336,6 +3336,20 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   dlg.addEventListener("click",e=>{ if(e.target===dlg) dlg.close(); });
 })();
 
+
+(function(){
+  const btn=$("free-workspace");
+  function sync(){
+    const on=document.body.classList.contains("free-workspace");
+    btn.textContent=(on?"🔴":"🟢")+" Free workspace: "+(on?"on, blocks movable":"off, static");
+    btn.style.borderColor=on?"#d33":"#2a2";
+    btn.style.fontWeight="700";
+  }
+  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  btn.addEventListener("click",()=>setTimeout(sync,60));
+  setTimeout(sync,200); sync();
+})();
+
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
