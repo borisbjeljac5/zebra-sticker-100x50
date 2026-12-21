@@ -3992,7 +3992,12 @@ setInterval(()=>{
       item.style.background=layerColor(state.layers[i],i)+"55";
     });
   }
-  setInterval(renderChips,1200);
+  let __chipSig="";
+  setInterval(()=>{
+    const sig=JSON.stringify((state.layers||[]).map(L=>[L.id,L.name,L.color,L.hidden,L.locked,
+      state.elements.filter(e=>e.layerId===L.id).length]))+window.__zsActiveLayer;
+    if(sig!==__chipSig){ __chipSig=sig; renderChips(); }
+  },1200);
   renderChips();
   /* outlines coloured by layer: patch preview draw after outlines */
   const origDraw=window.drawPreview;
