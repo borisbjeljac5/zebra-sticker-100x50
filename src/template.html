@@ -3114,7 +3114,7 @@ tplSyncLoad();
     document.querySelectorAll(".module").forEach(mod=>{
       mod.style.left=""; mod.style.top=""; mod.style.zIndex="";
     });
-    try{ localStorage.removeItem("zs_free"); }catch(e){}
+    try{ localStorage.setItem("zs_free","0"); }catch(e){}
   }
   $("free-workspace").addEventListener("click",()=>{
     document.body.classList.contains("free-workspace")?disable():enable();
@@ -3124,7 +3124,7 @@ tplSyncLoad();
     const mod=e.target.closest(".module");
     if(!mod) return;
     mod.style.zIndex=++zTop;
-    if(!e.target.closest(".drag-handle")) return;
+    if(!e.target.closest(".module-head")||e.target.closest("button:not(.drag-handle)")) return;
     e.preventDefault(); e.stopPropagation();
     const startX=e.clientX,startY=e.clientY;
     const origX=mod.offsetLeft,origY=mod.offsetTop;
@@ -3140,7 +3140,7 @@ tplSyncLoad();
     document.addEventListener("pointermove",move);
     document.addEventListener("pointerup",up);
   },true);
-  try{ if(localStorage.getItem("zs_free")==="1") setTimeout(enable,50); }catch(e){}
+  try{ if(localStorage.getItem("zs_free")!=="0") setTimeout(enable,50); }catch(e){}
 })();
 
 
