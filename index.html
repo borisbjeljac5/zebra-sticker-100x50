@@ -362,6 +362,7 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
   <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
   <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
+  <button class="btn small" id="outlines-btn" type="button" title="Show or hide element outlines (never prints)">▭ Outlines: on</button>
   <button class="btn small" id="help-btn" type="button" title="Printing on the ZD220 — setup and tips">💡?</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
 </div>
@@ -1553,6 +1554,20 @@ function drawPreview(){
       pctx.restore();
     }
   })();
+  if(typeof showOutlines==="undefined"||showOutlines){
+    const px2=canvas.width/LABEL_W;
+    pctx.save();
+    pctx.strokeStyle="rgba(120,130,140,.75)"; pctx.lineWidth=1;
+    pctx.setLineDash([4,3]);
+    for(const el of state.elements){
+      if(el.hidden) continue;
+      const cs=[[0,0],[1,0],[1,1],[0,1]].map(([fx,fy])=>elCorner(el,fx,fy));
+      pctx.beginPath();
+      cs.forEach((c,i)=>i?pctx.lineTo(c.x*px2,c.y*px2):pctx.moveTo(c.x*px2,c.y*px2));
+      pctx.closePath(); pctx.stroke();
+    }
+    pctx.restore();
+  }
   if(snapGuides.x.length||snapGuides.y.length){
     const px=canvas.width/LABEL_W;
     pctx.save(); pctx.strokeStyle="#e11d9f"; pctx.lineWidth=Math.max(1,px*0.18);
@@ -3224,6 +3239,17 @@ $("help-btn").addEventListener("click",()=>{
     });
   });
 })();
+
+
+let showOutlines=true;
+try{ showOutlines=localStorage.getItem("zs_outlines")!=="0"; }catch(e){}
+function syncOutlinesBtn(){ $("outlines-btn").textContent="▭ Outlines: "+(showOutlines?"on":"off"); }
+$("outlines-btn").addEventListener("click",()=>{
+  showOutlines=!showOutlines;
+  try{ localStorage.setItem("zs_outlines",showOutlines?"1":"0"); }catch(e){}
+  syncOutlinesBtn(); drawPreview();
+});
+syncOutlinesBtn();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
