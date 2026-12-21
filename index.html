@@ -80,7 +80,7 @@ body.free-workspace main{display:block;position:relative;min-height:1800px;
 body.free-workspace .module{position:absolute;z-index:2}
 body.free-workspace .col,body.free-workspace .drop-zone{display:contents}
 .module.narrow .tpl-grid{grid-template-columns:1fr}
-.module{resize:both;overflow:auto;min-width:180px;min-height:64px}
+.module{resize:none;overflow:auto;min-width:180px;min-height:64px}
 .module .module-body{font-size:calc(14px * var(--mod-scale,1))}
 .scheme-dots{display:inline-flex;gap:5px;align-items:center}
 .scheme-dots button{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.55);padding:0;cursor:pointer}
@@ -360,6 +360,10 @@ main{position:relative}
   border-radius:8px;padding:6px 9px;cursor:pointer;font-size:13px}
 .ribbon-group button:hover{background:var(--accent-soft)}
 .ribbon-group button.active{background:var(--accent);color:#fff}
+#ribbon-panel{position:sticky;top:64px;z-index:89;background:var(--panel,#fff);
+  border-bottom:1px solid var(--line);padding:10px;max-height:55vh;overflow:auto}
+#ribbon-panel .module{position:static !important;width:auto !important;height:auto !important}
+#ribbon-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -2988,8 +2992,11 @@ function setGroupPick(mod){
     if(!confirm("Reset layout?\n\nThis resets the position and size of all UI sections to the original arrangement. Your templates and labels are not affected.")) return;
     setGroupPick(null);
     document.body.classList.remove("free-workspace");
+    document.querySelector("main").style.minHeight="";
     document.querySelectorAll(".module").forEach(mod=>{
       mod.style.width=mod.style.height=mod.style.left=mod.style.top="";
+      mod.style.position="";
+      mod.classList.remove("block-selected");
       mod.style.zIndex=mod.style.marginLeft=mod.style.marginTop="";
     });
     applyLayout(null);
@@ -3135,13 +3142,6 @@ tplSyncLoad();
       mod.classList.toggle("narrow",w<340);
       mod.classList.toggle("very-narrow",w<220);
       mod.style.setProperty("--mod-scale",Math.max(.72,Math.min(1.25,w/340)).toFixed(2));
-      const snap20=v=>Math.max(20,Math.round(v/20)*20);
-      if(mod.style.width&&Math.abs(mod.offsetWidth-snap20(mod.offsetWidth))>1)
-        mod.style.width=snap20(mod.offsetWidth)+"px";
-      if(mod.style.height&&!mod.classList.contains("collapsed")&&Math.abs(mod.offsetHeight-snap20(mod.offsetHeight))>1)
-        mod.style.height=snap20(mod.offsetHeight)+"px";
-      if(mod.id&&w>0){ sizes[mod.id]={w:snap20(mod.offsetWidth),h:snap20(mod.offsetHeight)};
-        try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(e){} }
     }
   });
   document.querySelectorAll(".module").forEach(mod=>{
@@ -3152,59 +3152,90 @@ tplSyncLoad();
 })();
 (function freeWorkspace(){
   const main=document.querySelector("main");
-  let pos={};
-  try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(e){}
   let zTop=10;
-  function place(mod,x,y){
-    mod.style.left=Math.round(x/20)*20+"px";
-    mod.style.top=Math.round(y/20)*20+"px";
+  const snapOn=()=>window.__zsGridSnap?window.__zsGridSnap():true;
+  const snap20=v=>Math.round(v/20)*20;
+  function savedPos(){
+    try{ return JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(e){ return {}; }
   }
-  function enable(){
-    const mainRect=main.getBoundingClientRect();
-    const captured=[...document.querySelectorAll(".module")].map(mod=>{
-      const r=mod.getBoundingClientRect();
-      return {mod,x:r.left-mainRect.left,y:r.top-mainRect.top,w:r.width};
+  function fitMain(){
+    let bottom=0;
+    document.querySelectorAll(".module").forEach(mod=>{
+      if(mod.style.left) bottom=Math.max(bottom,mod.offsetTop+mod.offsetHeight);
     });
-    document.body.classList.add("free-workspace");
-    captured.forEach(({mod,x,y,w})=>{
-      if(!mod.style.width) mod.style.width=w+"px";
-      place(mod,x,y);
+    if(bottom) main.style.minHeight=(bottom+20)+"px";
+  }
+  window.__zsFitMain=fitMain;
+  function saveAll(){
+    const pos=savedPos();
+    document.querySelectorAll(".module").forEach(mod=>{
+      if(mod.id&&mod.style.left) pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop};
+    });
+    try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(e){}
+    fitMain();
+  }
+  window.__zsSaveBlockPos=saveAll;
+  function applySaved(){
+    const pos=savedPos();
+    let any=false;
+    document.querySelectorAll(".module").forEach(mod=>{
+      const p=mod.id&&pos[mod.id];
+      if(!p) return;
+      any=true;
+      mod.style.position="absolute";
+      mod.style.left=(snapOn()?snap20(p.x):p.x)+"px";
+      mod.style.top=(snapOn()?snap20(p.y):p.y)+"px";
       mod.style.zIndex=++zTop;
     });
+    if(any) fitMain();
+    return any;
+  }
+  function enable(){
+    const already=[...document.querySelectorAll(".module")].some(mod=>mod.style.left);
+    if(!already&&!applySaved()){
+      const mainRect=main.getBoundingClientRect();
+      const captured=[...document.querySelectorAll(".module")].map(mod=>{
+        const r=mod.getBoundingClientRect();
+        return {mod,x:r.left-mainRect.left,y:r.top-mainRect.top,w:r.width};
+      });
+      document.body.classList.add("free-workspace");
+      captured.forEach(({mod,x,y,w})=>{
+        if(!mod.style.width) mod.style.width=(snapOn()?snap20(w):Math.round(w))+"px";
+        mod.style.position="absolute";
+        mod.style.left=(snapOn()?snap20(x):Math.round(x))+"px";
+        mod.style.top=(snapOn()?snap20(y):Math.round(y))+"px";
+        mod.style.zIndex=++zTop;
+      });
+      saveAll();
+    }else{
+      document.body.classList.add("free-workspace");
+      if(snapOn()) document.querySelectorAll(".module").forEach(mod=>{
+        if(mod.style.left){
+          mod.style.left=snap20(mod.offsetLeft)+"px";
+          mod.style.top=snap20(mod.offsetTop)+"px";
+        }
+      });
+      saveAll();
+    }
     try{ localStorage.setItem("zs_free","1"); }catch(e){}
   }
   function disable(){
+    saveAll();
     document.body.classList.remove("free-workspace");
     document.querySelectorAll(".module").forEach(mod=>{
-      if(mod.style.left){ mod.style.position="absolute"; }
+      if(mod.style.left) mod.style.position="absolute";
+      mod.classList.remove("block-selected");
     });
+    fitMain();
     try{ localStorage.setItem("zs_free","0"); }catch(e){}
   }
   $("free-workspace").addEventListener("click",()=>{
     document.body.classList.contains("free-workspace")?disable():enable();
   });
-  document.addEventListener("pointerdown",e=>{
-    if(!document.body.classList.contains("free-workspace")) return;
-    const mod=e.target.closest(".module");
-    if(!mod) return;
-    mod.style.zIndex=++zTop;
-    if(!e.target.closest(".module-head")||e.target.closest("button:not(.drag-handle)")) return;
-    e.preventDefault(); e.stopPropagation();
-    const startX=e.clientX,startY=e.clientY;
-    const origX=mod.offsetLeft,origY=mod.offsetTop;
-    const move=ev=>{
-      place(mod,Math.max(0,origX+ev.clientX-startX),Math.max(0,origY+ev.clientY-startY));
-    };
-    const up=()=>{
-      document.removeEventListener("pointermove",move);
-      document.removeEventListener("pointerup",up);
-      pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop};
-      try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
-    };
-    document.addEventListener("pointermove",move);
-    document.addEventListener("pointerup",up);
-  },true);
-  try{ if(localStorage.getItem("zs_free")!=="0") setTimeout(enable,50); }catch(e){}
+  try{
+    if(localStorage.getItem("zs_free")!=="0") setTimeout(enable,50);
+    else setTimeout(()=>{ applySaved(); },50);
+  }catch(e){}
 })();
 
 
@@ -3431,12 +3462,13 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     const startX=e.clientX,startY=e.clientY;
     const orig=group.map(m=>({m,x:m.offsetLeft,y:m.offsetTop}));
     const move=ev=>{
-      let dx=ev.clientX-startX, dy=ev.clientY-startY;
-      if(snap){ dx=Math.round(dx/20)*20; dy=Math.round(dy/20)*20; }
+      const dx=ev.clientX-startX, dy=ev.clientY-startY;
       for(const o of orig){
+        let x=Math.max(0,o.x+dx), y=Math.max(0,o.y+dy);
+        if(snap){ x=Math.round(x/20)*20; y=Math.round(y/20)*20; }
         o.m.style.position="absolute";
-        o.m.style.left=Math.max(0,o.x+dx)+"px";
-        o.m.style.top=Math.max(0,o.y+dy)+"px";
+        o.m.style.left=x+"px";
+        o.m.style.top=y+"px";
       }
     };
     const up=()=>{
@@ -3445,20 +3477,11 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       let pos={}; try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(err){}
       for(const o of orig) if(o.m.id) pos[o.m.id]={x:o.m.offsetLeft,y:o.m.offsetTop};
       try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
+      if(window.__zsFitMain) window.__zsFitMain();
     };
     document.addEventListener("pointermove",move);
     document.addEventListener("pointerup",up);
   },true);
-  /* restore preview position */
-  try{
-    const pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}");
-    if(pos["mod-preview"]&&document.body.classList.contains("free-workspace")){
-      const pv=$("mod-preview");
-      pv.style.position="absolute";
-      pv.style.left=pos["mod-preview"].x+"px";
-      pv.style.top=pos["mod-preview"].y+"px";
-    }
-  }catch(e){}
 })();
 
 
@@ -3477,23 +3500,28 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
         const sx=e.clientX, sy=e.clientY;
         const ox=mod.offsetLeft, oy=mod.offsetTop, ow=mod.offsetWidth, oh=mod.offsetHeight;
         const move=ev=>{
-          let dx=ev.clientX-sx, dy=ev.clientY-sy;
-          if(snap){ dx=Math.round(dx/20)*20; dy=Math.round(dy/20)*20; }
+          const dx=ev.clientX-sx, dy=ev.clientY-sy;
           let x=ox,y=oy,w=ow,hgt=oh;
           if(d.includes("e")) w=ow+dx;
           if(d.includes("s")) hgt=oh+dy;
-          if(d.includes("w")){ w=ow-dx; x=ox+dx; }
-          if(d.includes("n")){ hgt=oh-dy; y=oy+dy; }
-          if(w>=160){ mod.style.width=w+"px"; mod.style.left=Math.max(0,x)+"px"; }
-          if(hgt>=60&&!mod.classList.contains("collapsed")){
-            mod.style.height=hgt+"px"; mod.style.top=Math.max(0,y)+"px"; }
+          if(d.includes("w")) w=ow-dx;
+          if(d.includes("n")) hgt=oh-dy;
+          if(snap){ w=Math.round(w/20)*20; hgt=Math.round(hgt/20)*20; }
+          if(d.includes("w")) x=ox+ow-w;
+          if(d.includes("n")) y=oy+oh-hgt;
+          if(w>=160&&x>=0){ mod.style.width=w+"px"; mod.style.left=x+"px"; }
+          if(hgt>=60&&y>=0&&!mod.classList.contains("collapsed")){
+            mod.style.height=hgt+"px"; mod.style.top=y+"px"; }
         };
         const up=()=>{
           document.removeEventListener("pointermove",move);
           document.removeEventListener("pointerup",up);
-          let pos={}; try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(err){}
-          if(mod.id) pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop};
-          try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
+          if(window.__zsSaveBlockPos) window.__zsSaveBlockPos();
+          if(mod.id){
+            let sizes={}; try{ sizes=JSON.parse(localStorage.getItem("zs_module_sizes")||"{}"); }catch(err){}
+            sizes[mod.id]={w:mod.offsetWidth,h:mod.offsetHeight};
+            try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(err){}
+          }
         };
         document.addEventListener("pointermove",move);
         document.addEventListener("pointerup",up);
@@ -3529,15 +3557,32 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
 })();
 
 
-/* ---- ribbon toolbar, Word/Excel style ---- */
+/* ---- ribbon toolbar: controls show in ribbon panel, detachable ---- */
 (function(){
   const groups=[
     ["Design",[["🖼 Templates","mod-templates"],["💾 Saved","mod-saved"],["🕘 History","mod-history"]]],
     ["Text",[["T Text","mod-text"],["Aa Font & size","mod-font"],["¶ Style & alignment","mod-style"]]],
     ["Elements",[["▭ Layers","mod-elements"],["↔ Position & size","mod-position"],["⬜ Sticker border","mod-border"]]],
-    ["Output",[["🖨 Output","mod-output"],["👁 Preview","mod-preview"]]]
+    ["Output",[["🖨 Output","mod-output"]]]
   ];
   const bar=document.createElement("div"); bar.id="ribbon";
+  const panel=document.createElement("div"); panel.id="ribbon-panel"; panel.hidden=true;
+  panel.innerHTML='<div id="ribbon-panel-head"><strong id="ribbon-panel-title"></strong>'+
+    '<span><button class="btn small" id="ribbon-detach" type="button">⧉ Detach to workspace</button> '+
+    '<button class="btn small" id="ribbon-close" type="button">✕ Close</button></span></div>'+
+    '<div id="ribbon-panel-body"></div>';
+  let current=null, home=null;
+  function detach(){
+    if(current&&home){
+      current.classList.remove("collapsed");
+      home.parent.insertBefore(current,home.next);
+      current=null; home=null;
+    }
+    panel.hidden=true;
+    bar.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
+  }
+  panel.querySelector("#ribbon-detach").addEventListener("click",detach);
+  panel.querySelector("#ribbon-close").addEventListener("click",detach);
   for(const [label,items] of groups){
     const g=document.createElement("div"); g.className="ribbon-group";
     const btns=document.createElement("div"); btns.className="rg-btns";
@@ -3545,12 +3590,14 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       const b=document.createElement("button"); b.type="button"; b.textContent=name;
       b.addEventListener("click",()=>{
         const mod=$(id); if(!mod) return;
+        if(current===mod){ detach(); return; }
+        detach();
+        home={parent:mod.parentNode,next:mod.nextSibling};
+        current=mod;
         mod.classList.remove("collapsed");
-        mod.scrollIntoView({behavior:"smooth",block:"center"});
-        mod.style.zIndex=200;
-        mod.animate([{outline:"3px solid var(--accent)"},{outline:"3px solid transparent"}],
-          {duration:1400});
-        bar.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
+        panel.querySelector("#ribbon-panel-title").textContent=name;
+        panel.querySelector("#ribbon-panel-body").appendChild(mod);
+        panel.hidden=false;
         b.classList.add("active");
       });
       btns.appendChild(b);
@@ -3559,7 +3606,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     g.append(btns,l); bar.appendChild(g);
   }
   const header=document.querySelector("header");
-  header.after(bar);
+  header.after(panel); header.after(bar);
 })();
 
 /* ---------------- init ---------------- */
