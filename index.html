@@ -360,7 +360,7 @@ main{position:relative}
   border-radius:8px;padding:6px 9px;cursor:pointer;font-size:13px}
 .ribbon-group button:hover{background:var(--accent-soft)}
 .ribbon-group button.active{background:var(--accent);color:#fff}
-#ribbon-panel{position:sticky;top:64px;z-index:89;background:var(--panel,#fff);
+#ribbon-panel{position:sticky;top:64px;z-index:89;max-width:580px;background:var(--panel,#fff);
   border-bottom:1px solid var(--line);padding:10px;max-height:55vh;overflow:auto}
 #ribbon-panel .module{position:static !important;width:auto !important;height:auto !important}
 #ribbon-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -3568,7 +3568,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   const bar=document.createElement("div"); bar.id="ribbon";
   const panel=document.createElement("div"); panel.id="ribbon-panel"; panel.hidden=true;
   panel.innerHTML='<div id="ribbon-panel-head"><strong id="ribbon-panel-title"></strong>'+
-    '<span><button class="btn small" id="ribbon-detach" type="button">⧉ Detach to workspace</button> '+
+    '<span><button class="btn small" id="ribbon-pin" type="button">📌 Pin</button> <button class="btn small" id="ribbon-detach" type="button">⧉ Detach to workspace</button> '+
     '<button class="btn small" id="ribbon-close" type="button">✕ Close</button></span></div>'+
     '<div id="ribbon-panel-body"></div>';
   let current=null, home=null;
@@ -3581,6 +3581,13 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     panel.hidden=true;
     bar.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
   }
+  let pinned=false;
+  panel.querySelector("#ribbon-pin").addEventListener("click",e=>{
+    pinned=!pinned;
+    e.target.textContent=pinned?"📌 Pinned":"📌 Pin";
+    panel.style.position=pinned?"sticky":"sticky";
+    panel.style.boxShadow=pinned?"0 6px 24px rgba(0,0,0,.25)":"";
+  });
   panel.querySelector("#ribbon-detach").addEventListener("click",detach);
   panel.querySelector("#ribbon-close").addEventListener("click",detach);
   for(const [label,items] of groups){
@@ -3590,7 +3597,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       const b=document.createElement("button"); b.type="button"; b.textContent=name;
       b.addEventListener("click",()=>{
         const mod=$(id); if(!mod) return;
-        if(current===mod){ detach(); return; }
+        if(current===mod){ if(!pinned) detach(); return; }
         detach();
         home={parent:mod.parentNode,next:mod.nextSibling};
         current=mod;
