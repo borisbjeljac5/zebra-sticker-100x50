@@ -3131,13 +3131,15 @@ tplSyncLoad();
     mod.style.top=Math.round(y/10)*10+"px";
   }
   function enable(){
-    document.body.classList.add("free-workspace");
     const mainRect=main.getBoundingClientRect();
-    document.querySelectorAll(".module").forEach((mod,i)=>{
+    const captured=[...document.querySelectorAll(".module")].map(mod=>{
       const r=mod.getBoundingClientRect();
-      if(!mod.style.width) mod.style.width=r.width+"px";
-      place(mod,pos[mod.id]?pos[mod.id].x:r.left-mainRect.left,
-                pos[mod.id]?pos[mod.id].y:r.top-mainRect.top+main.scrollTop);
+      return {mod,x:r.left-mainRect.left,y:r.top-mainRect.top,w:r.width};
+    });
+    document.body.classList.add("free-workspace");
+    captured.forEach(({mod,x,y,w})=>{
+      if(!mod.style.width) mod.style.width=w+"px";
+      place(mod,pos[mod.id]?pos[mod.id].x:x,pos[mod.id]?pos[mod.id].y:y);
       mod.style.zIndex=++zTop;
     });
     try{ localStorage.setItem("zs_free","1"); }catch(e){}
