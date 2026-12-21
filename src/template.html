@@ -306,6 +306,13 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
   background:var(--panel,#fff);color:var(--ink);white-space:pre-wrap;outline:none;overflow:auto}
 #p-text:focus{border-color:var(--accent)}
 #p-text:empty::before{content:attr(data-placeholder);color:var(--muted)}
+
+#ctx-menu{position:fixed;z-index:200;background:var(--panel,#fff);color:var(--ink);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.3);
+  padding:4px;min-width:190px}
+#ctx-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;
+  color:inherit;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13.5px}
+#ctx-menu button:hover{background:var(--accent-soft)}
 </style>
 </head>
 <body>
@@ -3260,6 +3267,62 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   refreshPresetList();
   if(Object.keys(remote).length&&JSON.stringify(merged)!==JSON.stringify(remote)) syncDesigns();
 }).catch(()=>{});
+
+
+/* ---- right-click menu on groups and layers ---- */
+(function(){
+  let menu=null;
+  function close(){ if(menu){ menu.remove(); menu=null; } }
+  document.addEventListener("click",close);
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape")close(); });
+  function show(x,y,items){
+    close();
+    menu=document.createElement("div"); menu.id="ctx-menu";
+    for(const [label,fn] of items){
+      const b=document.createElement("button"); b.type="button"; b.textContent=label;
+      b.addEventListener("click",ev=>{ ev.stopPropagation(); close(); fn(); });
+      menu.appendChild(b);
+    }
+    document.body.appendChild(menu);
+    menu.style.left=Math.min(x,innerWidth-210)+"px";
+    menu.style.top=Math.min(y,innerHeight-menu.offsetHeight-10)+"px";
+  }
+  $("el-list").addEventListener("contextmenu",e=>{
+    const head=e.target.closest(".group-head");
+    const item=e.target.closest(".el-item");
+    if(head){
+      e.preventDefault();
+      const name=head.querySelector(".t").textContent.replace(/^⊞ /,"").replace(/ \(\d+\)$/,"");
+      const gid=Object.keys(state.groups||{}).find(id=>(state.groups[id].name||"Group")===name);
+      const members=state.elements.filter(el=>el.group===gid);
+      const g=state.groups[gid];
+      show(e.clientX,e.clientY,[
+        ["✏️ Rename group",()=>{ const n=prompt("Group name",g.name||"Group");
+          if(n!==null&&n.trim()){ g.name=n.trim(); commit(true); renderElList(); } }],
+        [members.every(m=>m.locked)?"🔓 Unlock group":"🔒 Lock group",()=>{
+          const lock=!members.every(m=>m.locked);
+          members.forEach(m=>m.locked=lock); commit(true); renderElList(); drawPreview(); }],
+        ["⊟ Ungroup",()=>{ members.forEach(m=>delete m.group);
+          delete state.groups[gid]; commit(true); renderElList(); drawPreview(); }],
+        ["🗑 Delete group",()=>{ if(confirm("Delete group \""+name+"\" and its "+members.length+" elements?")){
+          state.elements=state.elements.filter(el=>el.group!==gid);
+          delete state.groups[gid]; commit(true); renderElList(); syncProps(); drawPreview(); } }]
+      ]);
+    }else if(item){
+      e.preventDefault();
+      item.click();
+      const el=sel(); if(!el) return;
+      show(e.clientX,e.clientY,[
+        ["✏️ Rename",()=>{ const n=prompt("Element name",el.name||"");
+          if(n!==null){ el.name=n.trim(); commit(true); renderElList(); } }],
+        [el.locked?"🔓 Unlock":"🔒 Lock",()=>{ el.locked=!el.locked;
+          commit(true); renderElList(); drawPreview(); }],
+        ["⧉ Duplicate",()=>$("dup-el").click()],
+        ["🗑 Delete",()=>$("del-el").click()]
+      ]);
+    }
+  });
+})();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
