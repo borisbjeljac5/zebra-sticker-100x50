@@ -2207,13 +2207,15 @@ canvas.addEventListener("pointerdown",ev=>{
         renderElList(); syncProps(); drawPreview();
         return;
       }
-      if(!selectedIds.has(el.id)) setSelection([el.id]);
+      if(el.group&&state.groups&&state.groups[el.group]){
+        setSelection(state.elements.filter(e=>e.group===el.group).map(e=>e.id),el.id);
+      }else if(!selectedIds.has(el.id)) setSelection([el.id]);
       else selectedId=el.id;
       renderElList(); syncProps(); drawPreview();
       const movable=selEls().filter(e=>!e.locked);
       if(movable.length){
         drag={mode:"move",el:el,dx:p.x,dy:p.y,moved:false,
-          collapseTo:selectedIds.size>1?el.id:null,
+          collapseTo:(selectedIds.size>1&&!el.group)?el.id:null,
           starts:movable.map(e=>({el:e,x:e.x,y:e.y}))};
         canvas.setPointerCapture(ev.pointerId);
         canvas.style.cursor="grabbing";
