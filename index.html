@@ -3142,8 +3142,8 @@ tplSyncLoad();
   try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(e){}
   let zTop=10;
   function place(mod,x,y){
-    mod.style.left=Math.round(x/10)*10+"px";
-    mod.style.top=Math.round(y/10)*10+"px";
+    mod.style.left=Math.round(x/20)*20+"px";
+    mod.style.top=Math.round(y/20)*20+"px";
   }
   function enable(){
     const mainRect=main.getBoundingClientRect();
