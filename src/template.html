@@ -336,6 +336,18 @@ body.free-workspace .block-handle{display:block}
 .block-handle[data-dir="se"]{bottom:-7px;right:-7px;cursor:nwse-resize}
 main{position:relative}
 .module[style*='left']{position:absolute}
+
+#ribbon{display:flex;gap:0;flex-wrap:wrap;background:var(--panel,#fff);
+  border-bottom:2px solid var(--accent);padding:6px 10px;position:sticky;top:0;z-index:90}
+.ribbon-group{display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:2px 10px;border-right:1px solid var(--line)}
+.ribbon-group:last-child{border-right:none}
+.ribbon-group .rg-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.ribbon-group .rg-btns{display:flex;gap:4px}
+.ribbon-group button{border:1px solid var(--line);background:transparent;color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font-size:13px}
+.ribbon-group button:hover{background:var(--accent-soft)}
+.ribbon-group button.active{background:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -3502,6 +3514,40 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     if(vs.value) insertIntoText(vs.value);
     vs.value="";
   });
+})();
+
+
+/* ---- ribbon toolbar, Word/Excel style ---- */
+(function(){
+  const groups=[
+    ["Design",[["🖼 Templates","mod-templates"],["💾 Saved","mod-saved"],["🕘 History","mod-history"]]],
+    ["Text",[["T Text","mod-text"],["Aa Font & size","mod-font"],["¶ Style & alignment","mod-style"]]],
+    ["Elements",[["▭ Layers","mod-elements"],["↔ Position & size","mod-position"],["⬜ Sticker border","mod-border"]]],
+    ["Output",[["🖨 Output","mod-output"],["👁 Preview","mod-preview"]]]
+  ];
+  const bar=document.createElement("div"); bar.id="ribbon";
+  for(const [label,items] of groups){
+    const g=document.createElement("div"); g.className="ribbon-group";
+    const btns=document.createElement("div"); btns.className="rg-btns";
+    for(const [name,id] of items){
+      const b=document.createElement("button"); b.type="button"; b.textContent=name;
+      b.addEventListener("click",()=>{
+        const mod=$(id); if(!mod) return;
+        mod.classList.remove("collapsed");
+        mod.scrollIntoView({behavior:"smooth",block:"center"});
+        mod.style.zIndex=200;
+        mod.animate([{outline:"3px solid var(--accent)"},{outline:"3px solid transparent"}],
+          {duration:1400});
+        bar.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
+        b.classList.add("active");
+      });
+      btns.appendChild(b);
+    }
+    const l=document.createElement("div"); l.className="rg-label"; l.textContent=label;
+    g.append(btns,l); bar.appendChild(g);
+  }
+  const header=document.querySelector("header");
+  header.after(bar);
 })();
 
 /* ---------------- init ---------------- */
