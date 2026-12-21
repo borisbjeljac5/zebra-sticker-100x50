@@ -531,15 +531,17 @@ main{position:relative}
       </div>
       <div id="p-text" contenteditable="true" spellcheck="false" aria-label="Text" role="textbox" aria-multiline="true"></div>
       <button class="btn small" id="add-textbox" type="button">＋ <span data-t="addTextbox">Add text box</span></button>
-      <div class="symbols" id="symbols" aria-label="Insert symbol"></div>
-      <div class="row">
-        <button class="btn small" type="button" data-var="{date}">📅 {date}</button>
-        <button class="btn small" type="button" data-var="{time}">🕐 {time}</button>
-        <button class="btn small" type="button" data-var="{datetime}">📅🕐 {datetime}</button>
-        <button class="btn small" type="button" data-var="{counter}">🔢 {counter}</button>
-        <button class="btn small" type="button" data-var="{date+7}">📅 {date+7}</button>
-        <button class="btn small" type="button" data-var="{input:Ime}">⌨ {input:Ime}</button>
-      </div>
+      <div class="row"><label>Symbol <select id="symbol-select"><option value="">Insert symbol…</option></select></label><span class="hint" id="symbol-desc"></span></div>
+      <div class="symbols" id="symbols" aria-label="Insert symbol" style="display:none"></div>
+      <div class="row"><label>Variable <select id="var-select">
+        <option value="">Insert variable…</option>
+        <option value="{date}" data-desc="today's date, DD. MM. YYYY">📅 {date}</option>
+        <option value="{time}" data-desc="current time, HH:MM">🕐 {time}</option>
+        <option value="{datetime}" data-desc="date and time together">📅🕐 {datetime}</option>
+        <option value="{counter}" data-desc="copy number 1, 2, 3…">🔢 {counter}</option>
+        <option value="{date+7}" data-desc="date in 7 days, change the number">📅 {date+7}</option>
+        <option value="{input:Ime}" data-desc="asks for a value when printing">⌨ {input:Ime}</option>
+      </select></label><span class="hint" id="var-desc"></span></div>
     </div>
       </div>
     </section>
@@ -3474,6 +3476,31 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       });
       mod.appendChild(h);
     }
+  });
+})();
+
+
+(function(){
+  const names={"☐":"empty checkbox","☑":"checked checkbox","✓":"tick","✗":"cross",
+    "⚠":"warning","★":"star","•":"bullet","–":"en dash","—":"em dash","→":"arrow right",
+    "←":"arrow left","↑":"arrow up","↓":"arrow down","°":"degrees","×":"multiply",
+    "/":"slash","(":"open bracket",")":"close bracket",":":"colon",";":"semicolon"};
+  const ss=$("symbol-select");
+  ["☐","☑","✓","✗","⚠","★","•","–","—","→","←","↑","↓","°","×","/","(",")",":",";"].forEach(sym=>{
+    const o=document.createElement("option"); o.value=sym;
+    o.textContent=sym+"  "+(names[sym]||""); ss.appendChild(o);
+  });
+  ss.addEventListener("change",()=>{
+    $("symbol-desc").textContent=ss.value?(names[ss.value]||""):"";
+    if(ss.value) insertIntoText(ss.value);
+    ss.value="";
+  });
+  const vs=$("var-select");
+  vs.addEventListener("change",()=>{
+    const o=vs.selectedOptions[0];
+    $("var-desc").textContent=o?o.dataset.desc||"":"";
+    if(vs.value) insertIntoText(vs.value);
+    vs.value="";
   });
 })();
 
