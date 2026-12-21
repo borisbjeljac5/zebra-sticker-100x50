@@ -329,6 +329,9 @@ body.dragging-module #zone-left,body.dragging-module #zone-right{align-self:stre
 .stage-panel{width:760px;max-width:760px;flex:none}
 body.free-workspace main{max-width:calc(100vw - 32px);margin:0 auto}
 body.free-workspace .stage-panel{position:relative;z-index:1}
+
+.block-selected{outline:3px solid var(--accent) !important;outline-offset:2px}
+.stage-panel .stage-head{cursor:move}
 </style>
 </head>
 <body>
@@ -459,7 +462,8 @@ body.free-workspace .stage-panel{position:relative;z-index:1}
   </div>
 
   <div class="col" id="col-centre">
-  <section class="panel stage-panel" aria-label="Sticker preview">
+  <section class="panel stage-panel module" id="mod-preview" aria-label="Sticker preview">
+    <div class="module-head stage-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2>Label preview</h2></div>
     <div class="stage-head">
       <div class="dims">100 × 50 mm <span>· Zebra ZD220 · 203 dpi</span></div>
       <div class="row" style="margin-left:auto">
@@ -3360,6 +3364,69 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
   btn.addEventListener("click",()=>setTimeout(sync,60));
   setTimeout(sync,200); sync();
+})();
+
+
+/* ---- multi-select blocks incl. preview, grid snap toggle ---- */
+(function(){
+  const btn=document.createElement("button");
+  btn.className="btn small"; btn.type="button"; btn.id="grid-snap-btn";
+  let snap=true;
+  try{ snap=localStorage.getItem("zs_grid_snap")!=="0"; }catch(e){}
+  function sync(){ btn.textContent="▦ Grid snap: "+(snap?"on":"off"); }
+  btn.addEventListener("click",()=>{ snap=!snap;
+    try{ localStorage.setItem("zs_grid_snap",snap?"1":"0"); }catch(e){} sync(); });
+  $("free-workspace").after(btn); sync();
+  window.__zsGridSnap=()=>snap;
+  const selected=new Set();
+  document.addEventListener("pointerdown",e=>{
+    if(!document.body.classList.contains("free-workspace")) return;
+    const head=e.target.closest(".module-head");
+    if(!head) return;
+    const mod=head.closest(".module"); if(!mod) return;
+    if(e.ctrlKey||e.metaKey||e.shiftKey){
+      e.preventDefault(); e.stopPropagation();
+      if(selected.has(mod)){ selected.delete(mod); mod.classList.remove("block-selected"); }
+      else{ selected.add(mod); mod.classList.add("block-selected"); }
+      return;
+    }
+    if(!selected.has(mod)){
+      selected.forEach(m=>m.classList.remove("block-selected")); selected.clear();
+    }
+    const group=selected.size?[...selected]:[mod];
+    if(e.target.closest("button:not(.drag-handle)")) return;
+    e.preventDefault(); e.stopPropagation();
+    const startX=e.clientX,startY=e.clientY;
+    const orig=group.map(m=>({m,x:m.offsetLeft,y:m.offsetTop}));
+    const move=ev=>{
+      let dx=ev.clientX-startX, dy=ev.clientY-startY;
+      if(snap){ dx=Math.round(dx/20)*20; dy=Math.round(dy/20)*20; }
+      for(const o of orig){
+        o.m.style.position="absolute";
+        o.m.style.left=Math.max(0,o.x+dx)+"px";
+        o.m.style.top=Math.max(0,o.y+dy)+"px";
+      }
+    };
+    const up=()=>{
+      document.removeEventListener("pointermove",move);
+      document.removeEventListener("pointerup",up);
+      let pos={}; try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(err){}
+      for(const o of orig) if(o.m.id) pos[o.m.id]={x:o.m.offsetLeft,y:o.m.offsetTop};
+      try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
+    };
+    document.addEventListener("pointermove",move);
+    document.addEventListener("pointerup",up);
+  },true);
+  /* restore preview position */
+  try{
+    const pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}");
+    if(pos["mod-preview"]){
+      const pv=$("mod-preview");
+      pv.style.position="absolute";
+      pv.style.left=pos["mod-preview"].x+"px";
+      pv.style.top=pos["mod-preview"].y+"px";
+    }
+  }catch(e){}
 })();
 
 /* ---------------- init ---------------- */
