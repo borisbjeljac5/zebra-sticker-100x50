@@ -3722,6 +3722,15 @@ $("paste-textbox").addEventListener("click",()=>window.__zsPaste&&window.__zsPas
 
 $("ov-copy").addEventListener("click",()=>window.__zsCopy&&window.__zsCopy());
 
+
+document.addEventListener("pointerdown",e=>{
+  const panel=$("ribbon-panel");
+  if(!panel||panel.hidden) return;
+  if(panel.querySelector("#ribbon-pin").textContent.includes("Pinned")) return;
+  if(e.target.closest("#ribbon-panel")||e.target.closest("#ribbon")) return;
+  panel.querySelector("#ribbon-close").click();
+});
+
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
