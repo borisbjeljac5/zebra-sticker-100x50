@@ -560,6 +560,7 @@ main{position:relative}
         <button class="btn small" type="button" data-rich="underline"><u>U</u></button>
       </div>
       <div id="p-text" contenteditable="true" spellcheck="false" aria-label="Text" role="textbox" aria-multiline="true"></div>
+      <span class="row"><button class="btn small" id="copy-textbox" type="button">⧉ Copy text box</button><button class="btn small" id="paste-textbox" type="button">📋 Paste text box</button></span>
       <button class="btn small" id="add-textbox" type="button">＋ <span data-t="addTextbox">Add text box</span></button>
       <div class="row"><label>Symbol <select id="symbol-select"><option value="">Insert symbol…</option></select></label><span class="hint" id="symbol-desc"></span></div>
       <div class="symbols" id="symbols" aria-label="Insert symbol" style="display:none"></div>
@@ -3712,6 +3713,10 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     document.addEventListener("click",()=>menu.remove(),{once:true});
   });
 })();
+
+
+$("copy-textbox").addEventListener("click",()=>window.__zsCopy&&window.__zsCopy());
+$("paste-textbox").addEventListener("click",()=>window.__zsPaste&&window.__zsPaste());
 
 /* ---------------- init ---------------- */
 buildFontPicker();
