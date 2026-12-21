@@ -366,6 +366,7 @@ main{position:relative}
   margin:4px 0;cursor:pointer;border:1px solid var(--line);font-weight:700}
 .layer-chip.active{outline:2px solid var(--accent)}
 .layer-chip.drop{outline:3px dashed var(--accent)}
+#ctx-menu{z-index:400 !important}
 </style>
 </head>
 <body>
@@ -3984,6 +3985,17 @@ setInterval(()=>{
   /* outlines coloured by layer: patch preview draw after outlines */
   const origDraw=window.drawPreview;
 })();
+
+
+document.addEventListener("contextmenu",e=>{
+  const chip=e.target.closest(".layer-chip");
+  if(!chip) return;
+  /* if menu did not appear, force via chip handler already attached; ensure visible */
+  setTimeout(()=>{
+    const m=document.querySelector("#ctx-menu");
+    if(m){ m.style.display="block"; m.style.visibility="visible"; }
+  },30);
+},true);
 
 /* ---------------- init ---------------- */
 buildFontPicker();
