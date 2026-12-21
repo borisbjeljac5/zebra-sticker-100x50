@@ -370,6 +370,9 @@ main{position:relative}
 #ribbon-panel{position:fixed !important;top:150px !important;left:12px !important;z-index:120 !important;
   width:420px !important;max-width:92vw !important}
 #ribbon,#ribbon-panel{display:none !important}
+
+.el-item.is-hidden{opacity:.45}
+.el-item.is-hidden .t{text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -521,6 +524,7 @@ main{position:relative}
         <div class="el-overlay" id="el-overlay" hidden>
           <div class="el-tools" id="el-tools">
             <button type="button" id="ov-rotate" title="Rotate 90°">⟳<small>Rotate</small></button>
+            <button type="button" id="ov-link" title="Grouped">🔗<small>Group</small></button>
             <button type="button" id="ov-lock" title="Lock position">🔓<small>Lock</small></button>
             <button type="button" id="ov-copy" title="Copy element">⧉<small>Copy</small></button>
             <button type="button" id="ov-delete" title="Delete">✕<small>Delete</small></button>
@@ -1137,15 +1141,18 @@ function allTemplates(){
 }
 let editingTplId=null;
 let currentTplId=null;
+try{ currentTplId=localStorage.getItem("zs_current_tpl")||null; }catch(e){}
 function saveTplLocks(){
   if(!currentTplId) return;
   let all={}; try{ all=JSON.parse(localStorage.getItem("zs_tpl_locks")||"{}"); }catch(e){}
   all[currentTplId]=state.elements.map(el=>!!el.locked);
   try{ localStorage.setItem("zs_tpl_locks",JSON.stringify(all)); }catch(e){}
 }
+window.addEventListener("beforeunload",saveTplLocks);
 function applyTemplateItem(item){
   saveTplLocks();
   currentTplId=item.id;
+  try{ localStorage.setItem("zs_current_tpl",item.id); }catch(e){}
   const keep={name:state.name,copies:state.copies,dpi:state.dpi,threshold:state.threshold,
               bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
   const made=item.build();
@@ -1737,7 +1744,7 @@ function renderElList(){
       if(state.groups[el.group].collapsed) return;
     }
     const b=document.createElement("button"); b.type="button"; b.draggable=true;
-    b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"");
+    b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"")+(el.hidden?" is-hidden":"");
     const kind=document.createElement("span"); kind.className="kind";
     kind.textContent=el.type==="text"?"T":el.type==="line"?"—":el.type==="rect"?"▭":el.type==="barcode"?"▦":el.type==="qr"?"▩":el.type==="image"?"🖼":el.type==="rfid"?"📡":"◯";
     const tx=document.createElement("span"); tx.className="t";
@@ -1746,7 +1753,7 @@ function renderElList(){
     const lock=document.createElement("span"); lock.className="lock-ic";
     lock.textContent=el.locked?"🔒":"🔓"; lock.title="Lock / unlock position";
     lock.addEventListener("click",ev=>{ ev.stopPropagation(); el.locked=!el.locked;
-      commit(); renderElList(); drawPreview(); });
+      saveTplLocks(); commit(); renderElList(); drawPreview(); });
     const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
     eye.addEventListener("click",ev=>{ ev.stopPropagation(); el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
     b.append(kind,tx,lock,eye);
@@ -2401,6 +2408,7 @@ $("ov-lock").addEventListener("click",()=>{
   const els=selEls(); if(!els.length) return;
   const lock=!els.every(e=>e.locked);
   els.forEach(e=>e.locked=lock);
+  saveTplLocks();
   commit(true); renderElList(); syncProps(); drawPreview();
   toast(lock?"Position locked":"Position unlocked");
 });
@@ -3673,18 +3681,20 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
 
 /* ---- copy/paste elements, right-click on label ---- */
 (function(){
-  let clipboard=null;
+  let clipboard=null, pasteCount=0;
   function copyEls(){
     const els=selEls(); if(!els.length) return;
-    clipboard=JSON.parse(JSON.stringify(els));
+    clipboard=JSON.parse(JSON.stringify(els)); pasteCount=0;
     toast("Copied "+els.length+" element(s)");
   }
   function pasteEls(){
     if(!clipboard||!clipboard.length) return;
+    pasteCount++;
     const ids=[];
     for(const src of clipboard){
       const el=JSON.parse(JSON.stringify(src));
-      el.id=uid(); el.x+=3; el.y+=3; delete el.group;
+      el.id=nextId(); el.x+=3*pasteCount; el.y+=3*pasteCount;
+      el.locked=false; delete el.group;
       state.elements.push(el); ids.push(el.id);
     }
     setSelection(ids); commit(true); renderElList(); syncProps(); drawPreview();
@@ -3693,10 +3703,10 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   document.addEventListener("keydown",e=>{
     const typing=e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
     if(typing) return;
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="c"){ e.preventDefault(); copyEls(); }
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="v"){ e.preventDefault(); pasteEls(); }
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="c"&&selEls().length){ e.preventDefault(); copyEls(); }
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="v"&&clipboard&&clipboard.length){ e.preventDefault(); pasteEls(); }
   });
-  const canvas=$("preview");
+  const canvas=$("label");
   canvas.addEventListener("contextmenu",e=>{
     e.preventDefault();
     document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
@@ -3705,6 +3715,8 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       ["⧉ Copy element(s)",copyEls],
       ["📋 Paste",pasteEls],
       ["⧉ Duplicate",()=>$("dup-el").click()],
+        ["⧉ Copy",()=>window.__zsCopy&&window.__zsCopy()],
+        [el.hidden?"👁 Show":"🙈 Hide",()=>{ el.hidden=!el.hidden; commit(true); renderElList(); drawPreview(); }],
       ["🗑 Delete",()=>$("del-el").click()]
     ];
     for(const [label,fn] of items){
@@ -3734,6 +3746,27 @@ document.addEventListener("pointerdown",e=>{
   if(e.target.closest("#ribbon-panel")||e.target.closest("#ribbon")) return;
   panel.querySelector("#ribbon-close").click();
 });
+
+
+/* ---- layer/group right-click, group selection, link icon ---- */
+(function(){
+  document.addEventListener("click",e=>{
+    const item=e.target.closest("#el-list .el-item:not(.group-head)");
+    if(!item) return;
+    const name=item.querySelector(".t")?.textContent||"";
+    const el=state.elements.find(x=>(x.name||"")===name)||sel();
+    if(el&&el.group&&state.groups&&state.groups[el.group]){
+      const ids=state.elements.filter(x=>x.group===el.group).map(x=>x.id);
+      setSelection(ids); renderElList(); syncProps(); drawPreview();
+    }
+  },true);
+  const ovLink=$("ov-link");
+  setInterval(()=>{
+    const els=selEls();
+    const grouped=els.length>1&&els[0].group&&els.every(e=>e.group===els[0].group);
+    if(ovLink) ovLink.style.display=grouped?"":"none";
+  },400);
+})();
 
 /* ---------------- init ---------------- */
 buildFontPicker();
