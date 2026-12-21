@@ -348,8 +348,9 @@ main{position:relative}
   border-radius:8px;padding:6px 9px;cursor:pointer;font-size:13px}
 .ribbon-group button:hover{background:var(--accent-soft)}
 .ribbon-group button.active{background:var(--accent);color:#fff}
-#ribbon-panel{position:sticky;top:64px;z-index:89;max-width:580px;background:var(--panel,#fff);
+#ribbon-panel{position:static;z-index:89;max-width:580px;background:var(--panel,#fff);
   border-bottom:1px solid var(--line);padding:10px;max-height:55vh;overflow:auto}
+#ribbon-panel.pinned{position:sticky;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #ribbon-panel .module{position:static !important;width:auto !important;height:auto !important}
 #ribbon-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 #orient-toggle{display:none !important}
@@ -2737,6 +2738,25 @@ function serializeLayout(){
       return item.id;
     }).filter(Boolean);
   }
+  /* a block open in the ribbon panel still belongs to its home place */
+  const rs=window.__zsRibbonState?window.__zsRibbonState():null;
+  if(rs&&zones[rs.zone]&&!JSON.stringify(zones).includes('"'+rs.id+'"')){
+    const arr=zones[rs.zone];
+    let done=false;
+    if(rs.groupSiblings&&rs.groupSiblings.length){
+      for(const item of arr){
+        if(item&&Array.isArray(item.group)&&item.group.some(id=>rs.groupSiblings.includes(id))){
+          const at=rs.next?item.group.indexOf(rs.next):-1;
+          if(at>=0) item.group.splice(at,0,rs.id); else item.group.push(rs.id);
+          done=true; break;
+        }
+      }
+    }
+    if(!done){
+      const at=rs.next?arr.indexOf(rs.next):-1;
+      if(at>=0) arr.splice(at,0,rs.id); else arr.push(rs.id);
+    }
+  }
   const collapsed=[...document.querySelectorAll(".module.collapsed")].map(m=>m.id);
   return {v:2,zones:zones,collapsed:collapsed};
 }
@@ -2979,6 +2999,7 @@ function setGroupPick(mod){
 
   $("reset-layout").addEventListener("click",()=>{
     if(!confirm("Reset layout?\n\nThis resets the position and size of all UI sections to the original arrangement. Your templates and labels are not affected.")) return;
+    if(window.__zsRibbonDetach) window.__zsRibbonDetach();
     setGroupPick(null);
     document.body.classList.remove("free-workspace");
     document.querySelector("main").style.minHeight="";
@@ -3219,6 +3240,7 @@ tplSyncLoad();
     try{ localStorage.setItem("zs_free","0"); }catch(e){}
   }
   $("free-workspace").addEventListener("click",()=>{
+    if(window.__zsRibbonDetach) window.__zsRibbonDetach();
     document.body.classList.contains("free-workspace")?disable():enable();
   });
   try{
@@ -3560,23 +3582,31 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     '<span><button class="btn small" id="ribbon-pin" type="button">📌 Pin</button> <button class="btn small" id="ribbon-detach" type="button">⧉ Detach to workspace</button> '+
     '<button class="btn small" id="ribbon-close" type="button">✕ Close</button></span></div>'+
     '<div id="ribbon-panel-body"></div>';
-  let current=null, home=null;
+  let current=null, home=null, pinned=false;
+  function setPinned(v){
+    pinned=v;
+    panel.classList.toggle("pinned",pinned);
+    panel.style.top=pinned?bar.offsetHeight+"px":"";
+    panel.querySelector("#ribbon-pin").textContent=pinned?"📌 Pinned":"📌 Pin";
+  }
   function detach(){
     if(current&&home){
       current.classList.remove("collapsed");
       home.parent.insertBefore(current,home.next);
       current=null; home=null;
     }
+    setPinned(false);
     panel.hidden=true;
     bar.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
   }
-  let pinned=false;
-  panel.querySelector("#ribbon-pin").addEventListener("click",e=>{
-    pinned=!pinned;
-    e.target.textContent=pinned?"📌 Pinned":"📌 Pin";
-    panel.style.position=pinned?"sticky":"sticky";
-    panel.style.boxShadow=pinned?"0 6px 24px rgba(0,0,0,.25)":"";
-  });
+  window.__zsRibbonDetach=detach;
+  window.__zsRibbonState=()=>current&&home?{
+    id:current.id,
+    zone:home.zone,
+    next:home.next&&home.next.id?home.next.id:null,
+    groupSiblings:home.groupSiblings
+  }:null;
+  panel.querySelector("#ribbon-pin").addEventListener("click",()=>setPinned(!pinned));
   panel.querySelector("#ribbon-detach").addEventListener("click",detach);
   panel.querySelector("#ribbon-close").addEventListener("click",detach);
   for(const [label,items] of groups){
@@ -3587,8 +3617,12 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       b.addEventListener("click",()=>{
         const mod=$(id); if(!mod) return;
         if(current===mod){ if(!pinned) detach(); return; }
+        if(pinned&&current){ toast("📌 Pinned — unpin or close it first"); return; }
         detach();
-        home={parent:mod.parentNode,next:mod.nextSibling};
+        home={parent:mod.parentNode,next:mod.nextSibling,
+          zone:(mod.closest(".drop-zone")||{}).id||null,
+          groupSiblings:mod.parentNode.classList&&mod.parentNode.classList.contains("group-body")
+            ?[...mod.parentNode.children].filter(x=>x!==mod).map(x=>x.id):[]};
         current=mod;
         mod.classList.remove("collapsed");
         panel.querySelector("#ribbon-panel-title").textContent=name;
