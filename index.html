@@ -3101,7 +3101,12 @@ tplSyncLoad();
       mod.classList.toggle("narrow",w<340);
       mod.classList.toggle("very-narrow",w<220);
       mod.style.setProperty("--mod-scale",Math.max(.72,Math.min(1.25,w/340)).toFixed(2));
-      if(mod.id&&w>0){ sizes[mod.id]={w:Math.round(mod.offsetWidth),h:Math.round(mod.offsetHeight)};
+      const snap20=v=>Math.max(20,Math.round(v/20)*20);
+      if(mod.style.width&&Math.abs(mod.offsetWidth-snap20(mod.offsetWidth))>1)
+        mod.style.width=snap20(mod.offsetWidth)+"px";
+      if(mod.style.height&&!mod.classList.contains("collapsed")&&Math.abs(mod.offsetHeight-snap20(mod.offsetHeight))>1)
+        mod.style.height=snap20(mod.offsetHeight)+"px";
+      if(mod.id&&w>0){ sizes[mod.id]={w:snap20(mod.offsetWidth),h:snap20(mod.offsetHeight)};
         try{ localStorage.setItem("zs_module_sizes",JSON.stringify(sizes)); }catch(e){} }
     }
   });
