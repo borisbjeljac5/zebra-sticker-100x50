@@ -1118,7 +1118,16 @@ function allTemplates(){
   return alive.sort((a,b)=>rank(a.id)-rank(b.id));
 }
 let editingTplId=null;
+let currentTplId=null;
+function saveTplLocks(){
+  if(!currentTplId) return;
+  let all={}; try{ all=JSON.parse(localStorage.getItem("zs_tpl_locks")||"{}"); }catch(e){}
+  all[currentTplId]=state.elements.map(el=>!!el.locked);
+  try{ localStorage.setItem("zs_tpl_locks",JSON.stringify(all)); }catch(e){}
+}
 function applyTemplateItem(item){
+  saveTplLocks();
+  currentTplId=item.id;
   const keep={name:state.name,copies:state.copies,dpi:state.dpi,threshold:state.threshold,
               bw:state.bw,offsetX:state.offsetX,offsetY:state.offsetY};
   const made=item.build();
@@ -1154,6 +1163,10 @@ function applyTemplateItem(item){
   state=Object.assign({v:1},keep,made);
   state.elements=state.elements.map(el=>el.type==="text"
     ? Object.assign(textEl({}),el) : Object.assign(shapeEl(el.type||"rect",{}),el));
+  try{
+    const locks=(JSON.parse(localStorage.getItem("zs_tpl_locks")||"{}"))[item.id];
+    if(Array.isArray(locks)) state.elements.forEach((el,i)=>{ el.locked=!!locks[i]; });
+  }catch(e){}
   setSelection(state.elements.length?[state.elements[0].id]:[]); state.groups={};
   commit(); syncAll();
   const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
