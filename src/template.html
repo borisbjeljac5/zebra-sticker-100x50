@@ -1632,6 +1632,9 @@ function drawPreview(){
     pctx.setLineDash([4,3]);
     for(const el of state.elements){
       if(el.hidden) continue;
+      const li=(state.layers||[]).findIndex(L=>L.id===el.layerId);
+      pctx.strokeStyle=li>=0&&window.__zsLayerColor?window.__zsLayerColor(state.layers[li],li):"rgba(120,130,140,.75)";
+      pctx.lineWidth=li>=0?2:1;
       const cs=[[0,0],[1,0],[1,1],[0,1]].map(([fx,fy])=>elCorner(el,fx,fy));
       pctx.beginPath();
       cs.forEach((c,i)=>i?pctx.lineTo(c.x*px2,c.y*px2):pctx.moveTo(c.x*px2,c.y*px2));
