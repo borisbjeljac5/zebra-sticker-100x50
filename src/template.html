@@ -3771,6 +3771,98 @@ setInterval(()=>{
   $("ov-group").style.display=multi?"":"none";
 },400);
 
+
+/* ---- Photoshop-style layers: elements live inside layers ---- */
+(function(){
+  function ensureLayers(){
+    if(!state.layers||!state.layers.length)
+      state.layers=[{id:"L1",name:"Layer 1",hidden:false,locked:false}];
+    for(const el of state.elements) if(!el.layerId) el.layerId=state.layers[0].id;
+  }
+  window.__zsEnsureLayers=ensureLayers;
+  const bar=document.createElement("div");
+  bar.className="row"; bar.style.marginBottom="6px";
+  bar.innerHTML='<button class="btn small" id="add-layer" type="button">＋ New layer</button>'+
+    '<select id="active-layer" title="Active layer for new elements"></select>';
+  $("el-list").before(bar);
+  function syncLayerBar(){
+    ensureLayers();
+    const sel2=$("active-layer"); const cur=sel2.value||state.layers[0].id;
+    sel2.innerHTML="";
+    for(const L of state.layers){
+      const o=document.createElement("option"); o.value=L.id;
+      o.textContent=(L.hidden?"🙈 ":"👁 ")+(L.locked?"🔒 ":"")+L.name;
+      sel2.appendChild(o);
+    }
+    sel2.value=state.layers.some(L=>L.id===cur)?cur:state.layers[0].id;
+    window.__zsActiveLayer=sel2.value;
+  }
+  $("active-layer").addEventListener("change",e=>{ window.__zsActiveLayer=e.target.value; });
+  $("add-layer").addEventListener("click",()=>{
+    ensureLayers();
+    const n=state.layers.length+1;
+    const L={id:"L"+Date.now(),name:"Layer "+n,hidden:false,locked:false};
+    state.layers.push(L);
+    syncLayerBar(); $("active-layer").value=L.id; window.__zsActiveLayer=L.id;
+    commit(true); renderElList();
+    toast(L.name+" created, new elements go here");
+  });
+  /* new elements join active layer */
+  const origPush=Array.prototype.push;
+  setInterval(()=>{
+    ensureLayers();
+    for(const el of state.elements){
+      if(el._layerChecked) continue;
+      el._layerChecked=true;
+      if(!el.layerId) el.layerId=window.__zsActiveLayer||state.layers[0].id;
+    }
+    /* layer hidden/locked cascade */
+    for(const L of state.layers){
+      for(const el of state.elements.filter(e=>e.layerId===L.id)){
+        if(L.hidden) el.hidden=true;
+        if(L.locked) el.locked=true;
+      }
+    }
+    syncLayerBar();
+  },800);
+  /* right-click layer bar: rename/hide/lock/delete layer */
+  bar.addEventListener("contextmenu",e=>{
+    e.preventDefault(); ensureLayers();
+    const id=$("active-layer").value;
+    const L=state.layers.find(x=>x.id===id); if(!L) return;
+    document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
+    const menu=document.createElement("div"); menu.id="ctx-menu";
+    const items=[
+      ["✏️ Rename layer",()=>{ const n=prompt("Layer name",L.name);
+        if(n&&n.trim()){ L.name=n.trim(); commit(true); syncLayerBar(); } }],
+      [L.hidden?"👁 Show layer":"🙈 Hide layer",()=>{ L.hidden=!L.hidden;
+        state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.hidden=L.hidden);
+        commit(true); renderElList(); drawPreview(); syncLayerBar(); }],
+      [L.locked?"🔓 Unlock layer":"🔒 Lock layer",()=>{ L.locked=!L.locked;
+        state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.locked=L.locked);
+        commit(true); renderElList(); drawPreview(); syncLayerBar(); }],
+      ["➡ Move selected element(s) to this layer",()=>{
+        selEls().forEach(x=>x.layerId=L.id); commit(true); renderElList();
+        toast("Moved to "+L.name); }],
+      ["🗑 Delete layer",()=>{ if(state.layers.length<2){ toast("Keep at least one layer"); return; }
+        if(!confirm("Delete "+L.name+" and its elements?")) return;
+        state.elements=state.elements.filter(x=>x.layerId!==L.id);
+        state.layers=state.layers.filter(x=>x.id!==L.id);
+        commit(true); renderElList(); drawPreview(); syncLayerBar(); }]
+    ];
+    for(const [label,fn] of items){
+      const b=document.createElement("button"); b.type="button"; b.textContent=label;
+      b.addEventListener("click",ev=>{ ev.stopPropagation(); menu.remove(); fn(); });
+      menu.appendChild(b);
+    }
+    document.body.appendChild(menu);
+    menu.style.left=Math.min(e.clientX,innerWidth-230)+"px";
+    menu.style.top=Math.min(e.clientY,innerHeight-220)+"px";
+    document.addEventListener("click",()=>menu.remove(),{once:true});
+  });
+  syncLayerBar();
+})();
+
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
