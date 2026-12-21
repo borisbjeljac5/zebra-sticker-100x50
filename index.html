@@ -332,6 +332,19 @@ body.free-workspace .stage-panel{position:relative;z-index:1}
 
 .block-selected{outline:3px solid var(--accent) !important;outline-offset:2px}
 .stage-panel .stage-head{cursor:move}
+
+.block-handle{display:none;position:absolute;width:14px;height:14px;border-radius:50%;
+  background:var(--accent);border:2px solid #fff;z-index:60;padding:0;cursor:nwse-resize}
+body.free-workspace .module{position:absolute}
+body.free-workspace .block-handle{display:block}
+.block-handle[data-dir="n"],.block-handle[data-dir="s"]{cursor:ns-resize;left:calc(50% - 7px)}
+.block-handle[data-dir="e"],.block-handle[data-dir="w"]{cursor:ew-resize;top:calc(50% - 7px)}
+.block-handle[data-dir="n"]{top:-7px}.block-handle[data-dir="s"]{bottom:-7px}
+.block-handle[data-dir="e"]{right:-7px}.block-handle[data-dir="w"]{left:-7px}
+.block-handle[data-dir="nw"]{top:-7px;left:-7px;cursor:nwse-resize}
+.block-handle[data-dir="ne"]{top:-7px;right:-7px;cursor:nesw-resize}
+.block-handle[data-dir="sw"]{bottom:-7px;left:-7px;cursor:nesw-resize}
+.block-handle[data-dir="se"]{bottom:-7px;right:-7px;cursor:nwse-resize}
 </style>
 </head>
 <body>
@@ -3427,6 +3440,48 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       pv.style.top=pos["mod-preview"].y+"px";
     }
   }catch(e){}
+})();
+
+
+/* ---- block resize handles on every corner/side, red state only ---- */
+(function(){
+  const dirs=["nw","n","ne","e","se","s","sw","w"];
+  document.querySelectorAll(".module").forEach(mod=>{
+    for(const d of dirs){
+      const h=document.createElement("button");
+      h.type="button"; h.className="block-handle"; h.dataset.dir=d;
+      h.title="Resize block";
+      h.addEventListener("pointerdown",e=>{
+        if(!document.body.classList.contains("free-workspace")) return;
+        e.preventDefault(); e.stopPropagation();
+        const snap=window.__zsGridSnap?window.__zsGridSnap():true;
+        const sx=e.clientX, sy=e.clientY;
+        const ox=mod.offsetLeft, oy=mod.offsetTop, ow=mod.offsetWidth, oh=mod.offsetHeight;
+        const move=ev=>{
+          let dx=ev.clientX-sx, dy=ev.clientY-sy;
+          if(snap){ dx=Math.round(dx/20)*20; dy=Math.round(dy/20)*20; }
+          let x=ox,y=oy,w=ow,hgt=oh;
+          if(d.includes("e")) w=ow+dx;
+          if(d.includes("s")) hgt=oh+dy;
+          if(d.includes("w")){ w=ow-dx; x=ox+dx; }
+          if(d.includes("n")){ hgt=oh-dy; y=oy+dy; }
+          if(w>=160){ mod.style.width=w+"px"; mod.style.left=Math.max(0,x)+"px"; }
+          if(hgt>=60&&!mod.classList.contains("collapsed")){
+            mod.style.height=hgt+"px"; mod.style.top=Math.max(0,y)+"px"; }
+        };
+        const up=()=>{
+          document.removeEventListener("pointermove",move);
+          document.removeEventListener("pointerup",up);
+          let pos={}; try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(err){}
+          if(mod.id) pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop};
+          try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
+        };
+        document.addEventListener("pointermove",move);
+        document.addEventListener("pointerup",up);
+      });
+      mod.appendChild(h);
+    }
+  });
 })();
 
 /* ---------------- init ---------------- */
