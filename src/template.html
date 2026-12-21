@@ -1328,7 +1328,7 @@ function drawRichText(ctx,el,size,px){
   ctx.fillStyle=el.invert?"#fff":"#000"; ctx.textBaseline="alphabetic";
   const lineMm=size*25.4/72*el.lineHeight, ascent=size*25.4/72*0.8;
   const tokens=[];
-  for(const r of el.runs) for(const part of r.text.split(/(\n| )))
+  for(const r of el.runs) for(const part of r.text.split(/(\n| )/))
     if(part) tokens.push({text:part,bold:r.bold,italic:r.italic,underline:r.underline});
   const fontFor=t=>fontString(Object.assign({},el,{bold:!!t.bold,italic:!!t.italic}),size,px);
   const lines=[[]]; let curW=0;
