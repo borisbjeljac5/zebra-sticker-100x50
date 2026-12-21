@@ -4067,6 +4067,23 @@ document.addEventListener("contextmenu",e=>{
   setTimeout(()=>document.addEventListener("click",()=>menu.remove(),{once:true}),10);
 },true);
 
+
+/* ---- visible layer options button ---- */
+setInterval(()=>{
+  document.querySelectorAll(".layer-chip").forEach(chip=>{
+    if(chip.querySelector(".layer-opts")) return;
+    const b=document.createElement("button");
+    b.type="button"; b.className="layer-opts"; b.textContent="⋮ Options";
+    b.style.marginLeft="auto";
+    b.addEventListener("click",e=>{
+      e.stopPropagation();
+      chip.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,
+        clientX:e.clientX,clientY:e.clientY}));
+    });
+    chip.appendChild(b);
+  });
+},900);
+
 /* ---------------- init ---------------- */
 buildFontPicker();
 buildRulers();
