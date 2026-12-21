@@ -1619,7 +1619,12 @@ function renderElList(){
         geye.addEventListener("click",ev=>{ ev.stopPropagation();
           const hide=!members.every(m=>m.hidden); members.forEach(m=>m.hidden=hide);
           commit(); renderElList(); drawPreview(); });
-        head.append(arrow,gt,geye);
+        const gpen=document.createElement("span");
+        gpen.textContent="✏️"; gpen.title="Rename group";
+        gpen.addEventListener("click",ev=>{ ev.stopPropagation();
+          const name=prompt("Group name",g.name||"Group");
+          if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); } });
+        head.append(arrow,gt,gpen,geye);
         head.addEventListener("click",ev=>{
           const ids=members.map(m=>m.id);
           if(ev.ctrlKey||ev.metaKey||ev.shiftKey) setSelection([...new Set([...selectedIds,...ids])],ids[ids.length-1]);
