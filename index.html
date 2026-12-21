@@ -524,6 +524,7 @@ main{position:relative}
         <div class="el-overlay" id="el-overlay" hidden>
           <div class="el-tools" id="el-tools">
             <button type="button" id="ov-rotate" title="Rotate 90°">⟳<small>Rotate</small></button>
+            <button type="button" id="ov-group" title="Group layers">🔗<small>Group</small></button>
             <button type="button" id="ov-link" title="Ungroup">⛓️‍💥<small>Ungroup</small></button>
             <button type="button" id="ov-lock" title="Lock position">🔓<small>Lock</small></button>
             <button type="button" id="ov-copy" title="Copy element">⧉<small>Copy</small></button>
@@ -3773,6 +3774,14 @@ document.addEventListener("pointerdown",e=>{
 
 
 $("ov-link").addEventListener("click",()=>$("ungroup-els").click());
+
+
+$("ov-group").addEventListener("click",()=>$("group-els").click());
+setInterval(()=>{
+  const els=selEls();
+  const multi=els.length>1&&!els.every(e=>e.group&&e.group===els[0].group);
+  $("ov-group").style.display=multi?"":"none";
+},400);
 
 /* ---------------- init ---------------- */
 buildFontPicker();
