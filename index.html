@@ -3941,45 +3941,6 @@ setInterval(()=>{
         if(el){ el.layerId=L.id; commit(true); renderElList(); drawPreview(); renderChips();
           toast("Moved to "+L.name); }
       });
-      chip.addEventListener("contextmenu",e=>{
-        e.preventDefault();
-        document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
-        const menu=document.createElement("div"); menu.id="ctx-menu";
-        const items=[
-          ["🎨 Set layer colour…",()=>{
-            const inp=document.createElement("input"); inp.type="color"; inp.value=c;
-            inp.addEventListener("input",()=>{ L.color=inp.value; commit(true);
-              renderChips(); renderElList(); drawPreview(); });
-            inp.click();
-          }],
-          ["⧉ Copy layer elements",()=>{
-            setSelection(state.elements.filter(x=>x.layerId===L.id).map(x=>x.id));
-            if(window.__zsCopy) window.__zsCopy();
-          }],
-          ["📋 Paste into layer",()=>{
-            if(window.__zsPaste) window.__zsPaste();
-            selEls().forEach(x=>x.layerId=L.id);
-            commit(true); renderElList(); drawPreview(); renderChips();
-          }],
-          [L.locked?"🔓 Unlock layer":"🔒 Lock layer",()=>{ L.locked=!L.locked;
-            state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.locked=L.locked);
-            commit(true); renderElList(); drawPreview(); renderChips(); }],
-          [L.hidden?"👁 Show layer":"🙈 Hide layer",()=>{ L.hidden=!L.hidden;
-            state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.hidden=L.hidden);
-            commit(true); renderElList(); drawPreview(); renderChips(); }],
-          ["✏️ Rename layer",()=>{ const n=prompt("Layer name",L.name);
-            if(n&&n.trim()){ L.name=n.trim(); commit(true); renderChips(); } }]
-        ];
-        for(const [label,fn] of items){
-          const b=document.createElement("button"); b.type="button"; b.textContent=label;
-          b.addEventListener("click",ev=>{ ev.stopPropagation(); menu.remove(); fn(); });
-          menu.appendChild(b);
-        }
-        document.body.appendChild(menu);
-        menu.style.left=Math.min(e.clientX,innerWidth-230)+"px";
-        menu.style.top=Math.min(e.clientY,innerHeight-260)+"px";
-        document.addEventListener("click",()=>menu.remove(),{once:true});
-      });
       panel.appendChild(chip);
     });
     /* colour element chips by layer */
