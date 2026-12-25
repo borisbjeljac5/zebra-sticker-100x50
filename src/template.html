@@ -363,10 +363,13 @@ main{position:relative}
 .el-item.is-hidden{opacity:.45}
 .el-item.is-hidden .t{text-decoration:line-through}
 
-.layer-chip{display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:9px;
-  margin:4px 0;cursor:pointer;border:1px solid var(--line);font-weight:700}
-.layer-chip.active{outline:2px solid var(--accent)}
-.layer-chip.drop{outline:3px dashed var(--accent)}
+.layer-row{display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:9px;
+  cursor:pointer;border:1px solid var(--line);font-weight:700;color:#111;user-select:none}
+.layer-row.active{outline:2px solid var(--accent);outline-offset:-1px}
+.layer-row.drop{outline:3px dashed var(--accent);outline-offset:-1px}
+.layer-row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.layer-row .count{opacity:.65;font-size:12px;font-weight:600}
+.layer-row .eye,.layer-row .lock-ic{flex:none;cursor:pointer}
 #ctx-menu{position:fixed;z-index:400 !important;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:200px}
 #ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
 #ctx-menu button:hover{background:var(--accent-soft)}
@@ -1009,6 +1012,9 @@ let selectedIds = new Set([selectedId]);
 const sel = ()=>state.elements.find(e=>e.id===selectedId) || null;
 const selEls = ()=>state.elements.filter(e=>selectedIds.has(e.id));
 const layerOf = el=>(state.layers||[]).find(L=>L.id===el.layerId)||null;
+const LAYER_PALETTE=["#e74c3c","#e67e22","#f1c40f","#2ecc71","#1abc9c","#3498db","#9b59b6","#e91e63","#795548","#607d8b"];
+function layerColor(L,i){ return (L&&L.color)||LAYER_PALETTE[((i||0)%LAYER_PALETTE.length+LAYER_PALETTE.length)%LAYER_PALETTE.length]; }
+window.__zsLayerColor=layerColor;
 const effHidden = el=>!!el.hidden||!!(layerOf(el)&&layerOf(el).hidden);
 const effLocked = el=>!!el.locked||!!(layerOf(el)&&layerOf(el).locked);
 function normalizeLayers(){
@@ -1019,7 +1025,7 @@ function normalizeLayers(){
     const seen=new Set();
     state.layers=state.layers.filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id));
     if(!state.layers.length) state.layers=[{id:"L1",name:"Layer 1",hidden:false,locked:false}];
-    for(const L of state.layers){ L.name=L.name||"Layer"; L.hidden=!!L.hidden; L.locked=!!L.locked; }
+    for(const L of state.layers){ L.name=L.name||"Layer"; L.hidden=!!L.hidden; L.locked=!!L.locked; L.collapsed=!!L.collapsed; }
     const ids=new Set(state.layers.map(L=>L.id));
     for(const el of state.elements) if(!ids.has(el.layerId)) el.layerId=state.layers[0].id;
   }
@@ -1658,8 +1664,7 @@ function drawPreview(){
     for(const el of state.elements){
       if(effHidden(el)) continue;
       const lay=layerOf(el);
-      pctx.strokeStyle=(lay&&window.__zsLayerColor)
-        ?window.__zsLayerColor(lay,state.layers.indexOf(lay))
+      pctx.strokeStyle=lay?layerColor(lay,state.layers.indexOf(lay))
         :"rgba(120,130,140,.75)";
       const cs=[[0,0],[1,0],[1,1],[0,1]].map(([fx,fy])=>elCorner(el,fx,fy));
       pctx.beginPath();
@@ -1724,70 +1729,54 @@ function updateStatus(){
   $("status-warn").textContent=(el&&el.type==="text"&&el._overflow)?"⚠ "+t("overflow"):"";
 }
 
-/* ---------------- element list ---------------- */
+/* ---------------- element list: Photoshop-style layers panel ----------------
+   One clean render: #el-list holds, top layer first, a layer row per layer
+   (colour tint, eye, lock, name, element count, active highlight) with that
+   layer's elements nested indented underneath, tinted with the layer colour.
+   Click a layer row to make it active, double-click it to expand/collapse.
+   Drag an element onto a layer row to move it into that layer. */
 function renderElList(){
+  normalizeLayers();
   pruneSelection();
+  if(!state.layers.some(L=>L.id===window.__zsActiveLayer))
+    window.__zsActiveLayer=state.layers[0].id;
+  const picker=$("active-layer");
+  if(picker&&picker.value!==window.__zsActiveLayer&&
+     [...picker.options].some(o=>o.value===window.__zsActiveLayer))
+    picker.value=window.__zsActiveLayer;
   const box=$("el-list"); box.innerHTML="";
-  const seenGroups=new Set();
-  [...state.elements].reverse().forEach(el=>{
-    if(el.group && state.groups[el.group]){
-      if(!seenGroups.has(el.group)){
-        seenGroups.add(el.group);
-        const g=state.groups[el.group];
-        const members=state.elements.filter(e=>e.group===el.group);
-        const head=document.createElement("button"); head.type="button";
-        head.className="el-item group-head"+(members.every(m=>selectedIds.has(m.id))?" sel":"");
-        const arrow=document.createElement("span"); arrow.textContent=g.collapsed?"▸":"▾";
-        arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; commit(); renderElList(); });
-        const gt=document.createElement("span"); gt.className="t";
-        gt.textContent="⊞ "+(g.name||"Group")+" ("+members.length+")";
-        const geye=document.createElement("span");
-        geye.textContent=members.every(m=>m.hidden)?"🙈":"👁"; geye.title="Show / hide group";
-        geye.addEventListener("click",ev=>{ ev.stopPropagation();
-          const hide=!members.every(m=>m.hidden); members.forEach(m=>m.hidden=hide);
-          commit(); renderElList(); drawPreview(); });
-        const gpen=document.createElement("span");
-        gpen.textContent="✏️"; gpen.title="Rename group";
-        gpen.addEventListener("click",ev=>{ ev.stopPropagation();
-          const name=prompt("Group name",g.name||"Group");
-          if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); } });
-        head.append(arrow,gt,gpen,geye);
-        head.addEventListener("click",ev=>{
-          const ids=members.map(m=>m.id);
-          if(ev.ctrlKey||ev.metaKey||ev.shiftKey) setSelection([...new Set([...selectedIds,...ids])],ids[ids.length-1]);
-          else setSelection(ids);
-          renderElList(); syncProps(); drawPreview();
-        });
-        head.addEventListener("dblclick",()=>{
-          const name=prompt("Group name",g.name||"Group");
-          if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); }
-        });
-        box.appendChild(head);
-      }
-      if(state.groups[el.group].collapsed) return;
-    }
+
+  function renderElement(el,L,color){
     const b=document.createElement("button"); b.type="button"; b.draggable=true;
     b.dataset.elId=el.id;
-    b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"")+(effHidden(el)?" is-hidden":"");
+    const selected=selectedIds.has(el.id);
+    b.className="el-item"+(selected?" sel":"")+(el.group?" grouped":"")+(effHidden(el)?" is-hidden":"");
+    const indent=22+(el.group?16:0);
+    b.style.marginLeft=indent+"px";
+    b.style.width="calc(100% - "+indent+"px)";
+    b.style.background=color+(selected?"aa":"55");
+    b.style.borderLeft="6px solid "+color;
+    if(selected) b.style.outline="2px solid var(--accent)";
     const kind=document.createElement("span"); kind.className="kind";
     kind.textContent=el.type==="text"?"T":el.type==="line"?"—":el.type==="rect"?"▭":el.type==="barcode"?"▦":el.type==="qr"?"▩":el.type==="image"?"🖼":el.type==="rfid"?"📡":"◯";
     const tx=document.createElement("span"); tx.className="t";
     tx.textContent=el.name||elLabel(el);
     if(effHidden(el)) tx.style.opacity=".45";
-    const ltag=document.createElement("span"); ltag.className="layer-tag";
-    ltag.textContent=layerOf(el)?layerOf(el).name:""; ltag.title="Layer";
-    ltag.style.cssText="opacity:.55;font-size:.82em;white-space:nowrap";
     const lock=document.createElement("span"); lock.className="lock-ic";
     lock.textContent=effLocked(el)?"🔒":"🔓";
-    lock.title=(layerOf(el)&&layerOf(el).locked)?"Locked by its layer":"Lock / unlock position";
+    lock.title=(L&&L.locked)?"Locked by its layer":"Lock / unlock position";
     lock.addEventListener("click",ev=>{ ev.stopPropagation();
-      if(layerOf(el)&&layerOf(el).locked){ toast("Unlock the layer first: "+layerOf(el).name); return; }
+      if(L&&L.locked){ toast("Unlock the layer first: "+L.name); return; }
       el.locked=!el.locked;
       saveTplLocks(); commit(); renderElList(); drawPreview(); });
     const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
     eye.addEventListener("click",ev=>{ ev.stopPropagation(); el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
-    b.append(kind,tx,ltag,lock,eye);
+    b.append(kind,tx,lock,eye);
     b.addEventListener("click",ev=>{
+      /* already the sole selection: keep this node so dblclick rename can fire */
+      if(!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&selectedIds.size===1&&selectedIds.has(el.id)){
+        syncProps(); drawPreview(); return;
+      }
       if(ev.ctrlKey||ev.metaKey||ev.shiftKey){
         const ids=new Set(selectedIds);
         if(ids.has(el.id)&&ids.size>1) ids.delete(el.id); else ids.add(el.id);
@@ -1796,10 +1785,13 @@ function renderElList(){
       renderElList(); syncProps(); drawPreview();
     });
     b.addEventListener("dblclick",()=>{
-      const name=prompt("Layer name",el.name||elLabel(el));
+      const name=prompt("Element name",el.name||elLabel(el));
       if(name!==null){ el.name=name.trim(); commit(true); renderElList(); }
     });
-    b.addEventListener("dragstart",ev=>{ ev.dataTransfer.setData("text/plain",el.id); });
+    b.addEventListener("dragstart",ev=>{
+      ev.dataTransfer.setData("text/plain",el.id);
+      ev.dataTransfer.effectAllowed="move";
+    });
     b.addEventListener("dragover",ev=>{ ev.preventDefault(); b.classList.add("drop-before"); });
     b.addEventListener("dragleave",()=>b.classList.remove("drop-before"));
     b.addEventListener("drop",ev=>{
@@ -1807,17 +1799,117 @@ function renderElList(){
       const dragId=ev.dataTransfer.getData("text/plain");
       if(!dragId||dragId===el.id) return;
       const from=state.elements.findIndex(e=>e.id===dragId);
-      const to=state.elements.findIndex(e=>e.id===el.id);
-      if(from<0||to<0) return;
+      if(from<0) return;
       const [moved]=state.elements.splice(from,1);
+      moved.layerId=el.layerId; /* dropping onto an element joins its layer */
       state.elements.splice(state.elements.findIndex(e=>e.id===el.id)+1,0,moved);
       commit(true); renderElList(); drawPreview();
     });
     box.appendChild(b);
-  });
-  if(!state.elements.length){
-    const p=document.createElement("p"); p.className="hint"; p.textContent="—"; box.appendChild(p);
   }
+
+  function renderGroupHead(el,L,color){
+    const g=state.groups[el.group];
+    const members=state.elements.filter(e=>e.group===el.group);
+    const head=document.createElement("button"); head.type="button";
+    head.className="el-item group-head"+(members.every(m=>selectedIds.has(m.id))?" sel":"");
+    head.style.marginLeft="22px";
+    head.style.width="calc(100% - 22px)";
+    head.style.background=color+"77";
+    head.style.borderLeft="6px solid "+color;
+    const arrow=document.createElement("span"); arrow.textContent=g.collapsed?"▸":"▾";
+    arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; commit(); renderElList(); });
+    const gt=document.createElement("span"); gt.className="t";
+    gt.textContent="⊞ "+(g.name||"Group")+" ("+members.length+")";
+    const geye=document.createElement("span");
+    geye.textContent=members.every(m=>m.hidden)?"🙈":"👁"; geye.title="Show / hide group";
+    geye.addEventListener("click",ev=>{ ev.stopPropagation();
+      const hide=!members.every(m=>m.hidden); members.forEach(m=>m.hidden=hide);
+      commit(); renderElList(); drawPreview(); });
+    const gpen=document.createElement("span");
+    gpen.textContent="✏️"; gpen.title="Rename group";
+    gpen.addEventListener("click",ev=>{ ev.stopPropagation();
+      const name=prompt("Group name",g.name||"Group");
+      if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); } });
+    head.append(arrow,gt,gpen,geye);
+    head.addEventListener("click",ev=>{
+      const ids=members.map(m=>m.id);
+      if(ev.ctrlKey||ev.metaKey||ev.shiftKey) setSelection([...new Set([...selectedIds,...ids])],ids[ids.length-1]);
+      else setSelection(ids);
+      renderElList(); syncProps(); drawPreview();
+    });
+    head.addEventListener("dblclick",()=>{
+      const name=prompt("Group name",g.name||"Group");
+      if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); }
+    });
+    box.appendChild(head);
+  }
+
+  /* top layer first, topmost element first inside each layer */
+  const layerRows=[];
+  [...state.layers].reverse().forEach(L=>{
+    const idx=state.layers.indexOf(L);
+    const color=layerColor(L,idx);
+    const members=state.elements.filter(e=>e.layerId===L.id);
+    const row=document.createElement("div");
+    row.className="layer-row"+(window.__zsActiveLayer===L.id?" active":"");
+    row.dataset.layerId=L.id;
+    row.tabIndex=0;
+    row.style.background=color+"80"; /* 50% intensity */
+    row.style.borderLeft="6px solid "+color;
+    row.title="Click: active layer. Double-click: expand / collapse. Right-click: options. Drop elements here to move them into this layer";
+    const eye=document.createElement("span"); eye.className="eye";
+    eye.textContent=L.hidden?"🙈":"👁"; eye.title=L.hidden?"Show layer":"Hide layer";
+    eye.addEventListener("click",ev=>{ ev.stopPropagation();
+      L.hidden=!L.hidden; commit(true); renderElList(); drawPreview(); });
+    const lock=document.createElement("span"); lock.className="lock-ic";
+    lock.textContent=L.locked?"🔒":"🔓"; lock.title=L.locked?"Unlock layer":"Lock layer";
+    lock.addEventListener("click",ev=>{ ev.stopPropagation();
+      L.locked=!L.locked; commit(true); renderElList(); drawPreview(); });
+    const name=document.createElement("span"); name.className="t";
+    name.textContent=L.name;
+    if(L.hidden) name.style.opacity=".5";
+    const count=document.createElement("span"); count.className="count";
+    count.textContent="("+members.length+")";
+    row.append(eye,lock,name,count);
+    layerRows.push(row);
+    /* no re-render here: replacing the row between the two clicks of a
+       double-click would stop the dblclick (collapse) from ever firing */
+    const activate=()=>{ window.__zsActiveLayer=L.id;
+      layerRows.forEach(r=>r.className="layer-row"+(r.dataset.layerId===L.id?" active":""));
+      const pk=$("active-layer"); if(pk) pk.value=L.id; };
+    row.addEventListener("click",activate);
+    row.addEventListener("keydown",ev=>{
+      if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); activate(); }
+    });
+    row.addEventListener("dblclick",ev=>{
+      ev.preventDefault();
+      L.collapsed=!L.collapsed; commit(); renderElList();
+    });
+    row.addEventListener("dragover",ev=>{ ev.preventDefault(); row.classList.add("drop"); });
+    row.addEventListener("dragleave",()=>row.classList.remove("drop"));
+    row.addEventListener("drop",ev=>{
+      ev.preventDefault(); row.classList.remove("drop");
+      const el=state.elements.find(x=>x.id===ev.dataTransfer.getData("text/plain"));
+      if(!el||el.layerId===L.id) return;
+      el.layerId=L.id; L.collapsed=false;
+      commit(true); renderElList(); drawPreview();
+      toast("Moved to "+L.name);
+    });
+    box.appendChild(row);
+    if(L.collapsed) return;
+    const seenGroups=new Set();
+    [...members].reverse().forEach(el=>{
+      if(el.group&&state.groups&&state.groups[el.group]){
+        if(!seenGroups.has(el.group)){
+          seenGroups.add(el.group);
+          renderGroupHead(el,L,color);
+        }
+        if(state.groups[el.group].collapsed) return;
+      }
+      renderElement(el,L,color);
+    });
+  });
   $("group-els").disabled=selEls().length<2;
   $("ungroup-els").disabled=!selEls().some(e=>e.group);
 }
@@ -3835,7 +3927,9 @@ setInterval(()=>{
   let lastBarSig="";
   function syncLayerBar(){
     ensureLayers();
-    const sel2=$("active-layer"); const cur=sel2.value||state.layers[0].id;
+    const sel2=$("active-layer");
+    const cur=state.layers.some(L=>L.id===window.__zsActiveLayer)
+      ?window.__zsActiveLayer:(sel2.value||state.layers[0].id);
     const sig=JSON.stringify(state.layers)+"|"+cur;
     if(sig===lastBarSig){ window.__zsActiveLayer=sel2.value; return; }
     lastBarSig=sig;
@@ -3848,7 +3942,7 @@ setInterval(()=>{
     sel2.value=state.layers.some(L=>L.id===cur)?cur:state.layers[0].id;
     window.__zsActiveLayer=sel2.value;
   }
-  $("active-layer").addEventListener("change",e=>{ window.__zsActiveLayer=e.target.value; });
+  $("active-layer").addEventListener("change",e=>{ window.__zsActiveLayer=e.target.value; renderElList(); });
   $("add-layer").addEventListener("click",()=>{
     ensureLayers();
     const used=new Set(state.layers.map(x=>x.name));
@@ -3871,7 +3965,7 @@ setInterval(()=>{
     const menu=document.createElement("div"); menu.id="ctx-menu";
     const items=[
       ["✏️ Rename layer",()=>{ const n=prompt("Layer name",L.name);
-        if(n&&n.trim()){ L.name=n.trim(); commit(true); syncLayerBar(); } }],
+        if(n&&n.trim()){ L.name=n.trim(); commit(true); renderElList(); syncLayerBar(); } }],
       [L.hidden?"👁 Show layer":"🙈 Hide layer",()=>{ L.hidden=!L.hidden;
         commit(true); renderElList(); drawPreview(); syncLayerBar(); }],
       [L.locked?"🔓 Unlock layer":"🔒 Lock layer",()=>{ L.locked=!L.locked;
@@ -3902,121 +3996,18 @@ setInterval(()=>{
 })();
 
 
-/* ---- layer colours, chips, drag elements between layers ---- */
-(function(){
-  const palette=["#e74c3c","#e67e22","#f1c40f","#2ecc71","#1abc9c","#3498db","#9b59b6","#e91e63","#795548","#607d8b"];
-  function layerColor(L,i){ return L.color||palette[i%palette.length]; }
-  window.__zsLayerColor=layerColor;
-  const panel=document.createElement("div"); panel.id="layer-chips";
-  $("el-list").before(panel);
-  function renderChips(){
-    if(!state.layers) return;
-    panel.innerHTML="";
-    state.layers.forEach((L,i)=>{
-      const c=layerColor(L,i);
-      const chip=document.createElement("div");
-      chip.className="layer-chip"+(window.__zsActiveLayer===L.id?" active":"");
-      chip.style.background=c+"80"; /* 50% intensity */
-      chip.style.color="#111";
-      chip.textContent=(L.hidden?"🙈 ":"👁 ")+(L.locked?"🔒 ":"")+L.name+
-        " ("+state.elements.filter(e=>e.layerId===L.id).length+")";
-      chip.title="Click: active layer. Double-click: expand/collapse. Right-click: options";
-      chip.addEventListener("dblclick",()=>{ L.collapsed=!L.collapsed; renderChips(); applyLayerCollapse(); });
-      chip.addEventListener("click",()=>{
-        window.__zsActiveLayer=L.id;
-        const sel2=$("active-layer"); if(sel2) sel2.value=L.id;
-        renderChips();
-      });
-      chip.addEventListener("dragover",e=>{ e.preventDefault(); chip.classList.add("drop"); });
-      chip.addEventListener("dragleave",()=>chip.classList.remove("drop"));
-      chip.addEventListener("drop",e=>{
-        e.preventDefault(); chip.classList.remove("drop");
-        const id=e.dataTransfer.getData("text/plain");
-        const el=state.elements.find(x=>x.id===id);
-        if(el){ el.layerId=L.id; commit(true); renderElList(); drawPreview(); renderChips();
-          toast("Moved to "+L.name); }
-      });
-      const opts=document.createElement("button");
-      opts.type="button"; opts.className="layer-opts"; opts.textContent="⋮ Options";
-      
-      opts.addEventListener("click",e=>{
-        e.stopPropagation();
-        chip.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,
-          clientX:e.clientX,clientY:e.clientY}));
-      });
-      chip.appendChild(opts);
-      panel.appendChild(chip);
-    });
-    colorElChips();
-  }
-  /* colour element chips by layer */
-  function applyLayerCollapse(){
-    const chips=[...panel.querySelectorAll(".layer-chip")];
-    document.querySelectorAll(".el-item:not(.group-head)").forEach(item=>{
-      const el=state.elements.find(x=>x.id===item.dataset.elId);
-      const li=el?state.layers.findIndex(l=>l.id===el.layerId):-1;
-      const L=li>=0?state.layers[li]:null;
-      item.style.display=(L&&L.collapsed)?"none":"";
-      item.style.marginLeft="22px";
-      if(li>=0&&chips[li]&&item.previousElementSibling!==chips[li]&&
-         !chips.includes(item.previousElementSibling)){
-        /* move under its layer chip, keeping order */
-      }
-    });
-    /* physically nest: insert each layer's items right after its chip */
-    state.layers.forEach((L,li)=>{
-      let anchor=chips[li]; if(!anchor) return;
-      state.elements.filter(e=>e.layerId===L.id).forEach(el=>{
-        const item=document.querySelector('.el-item[data-el-id="'+el.id+'"]');
-        if(item){ anchor.after(item); anchor=item; }
-      });
-    });
-  }
-  window.__zsApplyLayerCollapse=applyLayerCollapse;
-  function colorElChips(){
-    if(!state.layers) return;
-    document.querySelectorAll(".el-item:not(.group-head)").forEach(item=>{
-      const el=state.elements.find(x=>x.id===item.dataset.elId);
-      if(!el||!el.layerId) return;
-      const i=state.layers.findIndex(L=>L.id===el.layerId);
-      if(i<0) return;
-      const lc=layerColor(state.layers[i],i); item.style.background=lc+"66"; item.style.borderLeft="6px solid "+lc;
-    });
-  }
-  let __chipSig="";
-  setInterval(()=>{
-    const sig=JSON.stringify((state.layers||[]).map(L=>[L.id,L.name,L.color,L.hidden,L.locked,
-      state.elements.filter(e=>e.layerId===L.id).length,L.collapsed]))+window.__zsActiveLayer;
-    if(sig!==__chipSig){ __chipSig=sig; renderChips(); } else { colorElChips(); applyLayerCollapse(); }
-  },1200);
-  renderChips();
-  drawPreview(); /* outlines coloured by layer from first paint */
-})();
-
-
-document.addEventListener("contextmenu",e=>{
-  const chip=e.target.closest(".layer-chip");
-  if(!chip) return;
-  /* if menu did not appear, force via chip handler already attached; ensure visible */
-  setTimeout(()=>{
-    const m=document.querySelector("#ctx-menu");
-    if(m){ m.style.display="block"; m.style.visibility="visible"; }
-  },30);
-},true);
-
-
 /* ---- delegated right-click menus, layers and elements ---- */
 document.addEventListener("contextmenu",e=>{
-  const chip=e.target.closest(".layer-chip");
+  const row=e.target.closest(".layer-row");
   const item=e.target.closest("#el-list .el-item");
-  if(!chip&&!item) return;
+  if(!row&&!item) return;
   e.preventDefault(); e.stopPropagation();
   document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
   const menu=document.createElement("div"); menu.id="ctx-menu";
   let items=[];
-  if(chip){
-    const idx=[...chip.parentNode.children].indexOf(chip);
-    const L=(state.layers||[])[idx]; if(!L) return;
+  if(row){
+    const L=(state.layers||[]).find(x=>x.id===row.dataset.layerId); if(!L) return;
+    window.__zsActiveLayer=L.id;
     items=[
       ["🎨 Set layer colour…",()=>{ const inp=document.createElement("input");
         inp.type="color"; inp.value=L.color||"#3498db";
@@ -4031,7 +4022,18 @@ document.addEventListener("contextmenu",e=>{
       [L.hidden?"👁 Show layer":"🙈 Hide layer",()=>{ L.hidden=!L.hidden;
         commit(true); renderElList(); drawPreview(); }],
       ["✏️ Rename layer",()=>{ const n=prompt("Layer name",L.name);
-        if(n&&n.trim()){ L.name=n.trim(); commit(true); renderElList(); } }]
+        if(n&&n.trim()){ L.name=n.trim(); commit(true); renderElList(); } }],
+      ["➡ Move selected element(s) to this layer",()=>{
+        selEls().forEach(x=>x.layerId=L.id); L.collapsed=false;
+        commit(true); renderElList(); drawPreview(); toast("Moved to "+L.name); }],
+      ["🗑 Delete layer",()=>{ if(state.layers.length<2){ toast("Keep at least one layer"); return; }
+        if(!confirm("Delete "+L.name+" and its elements?")) return;
+        state.elements=state.elements.filter(x=>x.layerId!==L.id);
+        state.layers=state.layers.filter(x=>x.id!==L.id);
+        pruneSelection();
+        if(!sel()&&state.elements.length) setSelection([state.elements[state.elements.length-1].id]);
+        window.__zsActiveLayer=state.layers[0].id;
+        commit(true); renderElList(); syncProps(); drawPreview(); }]
     ];
   }else{
     item.click();
@@ -4060,22 +4062,6 @@ document.addEventListener("contextmenu",e=>{
   setTimeout(()=>document.addEventListener("click",()=>menu.remove(),{once:true}),10);
 },true);
 
-
-/* ---- visible layer options button ---- */
-setInterval(()=>{
-  document.querySelectorAll(".layer-chip").forEach(chip=>{
-    if(chip.querySelector(".layer-opts")) return;
-    const b=document.createElement("button");
-    b.type="button"; b.className="layer-opts"; b.textContent="⋮ Options";
-    b.style.marginLeft="auto";
-    b.addEventListener("click",e=>{
-      e.stopPropagation();
-      chip.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,
-        clientX:e.clientX,clientY:e.clientY}));
-    });
-    chip.appendChild(b);
-  });
-},900);
 
 /* ---------------- init ---------------- */
 buildFontPicker();
