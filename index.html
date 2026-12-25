@@ -2187,7 +2187,7 @@ function syncProps(){
   $("text-style-props").hidden=!isText;
   $("shape-props").hidden=!el||isText;
   $("mod-text").classList.toggle("disabled",!(isText||isValue));
-  $("mod-font").classList.toggle("disabled",!isText);
+  $("mod-font").classList.remove("disabled");
   ["p-size","p-size-range","fit-btn"].forEach(id=>{ $(id).disabled=!isText; }); $("p-font").disabled=false;
   $("p-text").disabled=!(isText||isValue);
   $("p-text").contentEditable=(isText||isValue)?"true":"false";
