@@ -85,6 +85,7 @@ function loginPage(error,qrToken) {
     const url=location.origin+"/__approve?t="+d.token;
     document.getElementById("qrbox").innerHTML=
       '<p>Or scan with your phone to approve:</p><img alt="QR login" width="180" height="180" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(url)+'">';
+    setTimeout(()=>document.getElementById('showqr')?.click(),120000);
     const iv=setInterval(async()=>{
       const s=await fetch("/__qr/status?t="+d.token);
       if(s.ok){ clearInterval(iv); location.href="/"; }
