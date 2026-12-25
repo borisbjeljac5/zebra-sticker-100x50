@@ -3936,7 +3936,7 @@ setInterval(()=>{
           toast("Moved to "+L.name); }
       });
       const col=document.createElement("button");
-      col.type="button"; col.textContent=L.collapsed?"Expand":"Collapse";
+      col.type="button"; col.textContent=L.collapsed?"▸":"▾"; col.title=L.collapsed?"Expand layer":"Collapse layer"; col.style.cssText="background:none;border:none;font-size:16px;cursor:pointer;padding:2px 6px";
       col.style.marginLeft="auto";
       col.addEventListener("click",e=>{ e.stopPropagation();
         L.collapsed=!L.collapsed; renderChips(); applyLayerCollapse(); });
@@ -3956,10 +3956,25 @@ setInterval(()=>{
   }
   /* colour element chips by layer */
   function applyLayerCollapse(){
+    const chips=[...panel.querySelectorAll(".layer-chip")];
     document.querySelectorAll("#el-list .el-item:not(.group-head)").forEach(item=>{
       const el=state.elements.find(x=>x.id===item.dataset.elId);
-      const L=el&&state.layers.find(l=>l.id===el.layerId);
+      const li=el?state.layers.findIndex(l=>l.id===el.layerId):-1;
+      const L=li>=0?state.layers[li]:null;
       item.style.display=(L&&L.collapsed)?"none":"";
+      item.style.marginLeft="22px";
+      if(li>=0&&chips[li]&&item.previousElementSibling!==chips[li]&&
+         !chips.includes(item.previousElementSibling)){
+        /* move under its layer chip, keeping order */
+      }
+    });
+    /* physically nest: insert each layer's items right after its chip */
+    state.layers.forEach((L,li)=>{
+      let anchor=chips[li]; if(!anchor) return;
+      state.elements.filter(e=>e.layerId===L.id).forEach(el=>{
+        const item=document.querySelector('#el-list .el-item[data-el-id="'+el.id+'"]');
+        if(item){ anchor.after(item); anchor=item; }
+      });
     });
   }
   window.__zsApplyLayerCollapse=applyLayerCollapse;
