@@ -77,21 +77,6 @@ function loginPage(error,qrToken) {
     Remember this browser for 24 hours</label>
   
   <button type="submit">Unlock</button>
-  <div id="qrbox" style="margin-top:18px"></div>
-  <script>
-  document.getElementById('qrbox').innerHTML='<button type="button" id="showqr">Show QR login</button>';
-    document.getElementById('showqr').onclick=async()=>{
-    const r=await fetch("/__qr",{method:"POST"}); const d=await r.json();
-    const url=location.origin+"/__approve?t="+d.token;
-    document.getElementById("qrbox").innerHTML=
-      '<p>Or scan with your phone to approve:</p><img alt="QR login" width="180" height="180" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(url)+'">';
-    setTimeout(()=>document.getElementById('showqr')?.click(),120000);
-    const iv=setInterval(async()=>{
-      const s=await fetch("/__qr/status?t="+d.token);
-      if(s.ok){ clearInterval(iv); location.href="/"; }
-    },2000);
-  };
-  </script>
   <div class="err">${error ? "Wrong PIN, try again." : ""}</div>
 </form></body></html>`, {
     status: error ? 401 : 200,
