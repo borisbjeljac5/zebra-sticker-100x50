@@ -2519,9 +2519,12 @@ function positionOverlay(){
   const topMid=multi?{x:bb.cx,y:bb.y}:elCorner(el,0.5,0);
   const br=multi?{x:bb.x+bb.w,y:bb.y+bb.h}:elCorner(el,1,1);
   const tools=$("el-tools");
-  const tx=clamp(topMid.x,14,LABEL_W-14), ty=Math.max(topMid.y,9);
+  const tx=clamp(topMid.x,14,LABEL_W-14);
+  const below=topMid.y<12;
+  const ty=below?Math.min(bb.y+bb.h+2,LABEL_H-2):topMid.y-2;
   Object.assign(tools.style,pct({x:tx,y:ty}));
-  tools.style.marginTop="-6px";
+  tools.style.transform="translate(-50%,"+(below?"0":"-100%")+")";
+  tools.style.marginTop="0";
   const rh=$("ov-rotate-handle");
   const a=multi?0:(el.rotation||0)*Math.PI/180;
   const rp={x:topMid.x+Math.sin(a)*7, y:topMid.y-Math.cos(a)*7};
