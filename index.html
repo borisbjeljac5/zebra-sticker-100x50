@@ -224,10 +224,11 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .drop-above::before,.drop-below::after{content:attr(data-drop-label);position:absolute;left:-4px;right:-4px;height:5px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px #fff,0 0 14px 4px var(--accent);z-index:50;pointer-events:none;font-size:11px;font-weight:800;color:#fff;text-align:right;padding-right:6px;line-height:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .drop-above::before{top:-7px}
 .drop-below::after{bottom:-7px}
-.layer-row.drop{outline:4px solid var(--accent);outline-offset:1px;box-shadow:0 0 16px 4px var(--accent)}
+.layer-row.drop,.el-item.group-head.drop{outline:4px solid var(--accent);outline-offset:1px;box-shadow:0 0 16px 4px var(--accent)}
 .layer-row[draggable=true]{cursor:grab}
-.layer-row.drop::after{content:attr(data-drop-label);position:absolute;right:6px;top:-10px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;box-shadow:0 0 12px var(--accent);z-index:50;pointer-events:none}
+.layer-row.drop::after,.el-item.group-head.drop::after{content:attr(data-drop-label);position:absolute;right:6px;top:-10px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;box-shadow:0 0 12px var(--accent);z-index:50;pointer-events:none}
 .layer-row.dragging,.el-item.dragging{opacity:.45}
+.el-item.group-head{cursor:grab}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
 .el-tools{position:absolute;display:flex;gap:2px;pointer-events:auto;transform:translate(-50%,-100%);
   background:#232a2e;border:2px solid #fff;border-radius:12px;padding:3px;
@@ -1034,8 +1035,43 @@ const layerOf = el=>(state.layers||[]).find(L=>L.id===el.layerId)||null;
 const LAYER_PALETTE=["#e74c3c","#e67e22","#f1c40f","#2ecc71","#1abc9c","#3498db","#9b59b6","#e91e63","#795548","#607d8b"];
 function layerColor(L,i){ return (L&&L.color)||LAYER_PALETTE[((i||0)%LAYER_PALETTE.length+LAYER_PALETTE.length)%LAYER_PALETTE.length]; }
 window.__zsLayerColor=layerColor;
-const effHidden = el=>!!el.hidden||!!(layerOf(el)&&layerOf(el).hidden);
-const effLocked = el=>!!el.locked||!!(layerOf(el)&&layerOf(el).locked);
+const groupOf = el=>(el&&el.group&&state.groups&&state.groups[el.group])||null;
+const effHidden = el=>!!el.hidden||!!(layerOf(el)&&layerOf(el).hidden)||!!(groupOf(el)&&groupOf(el).hidden);
+const effLocked = el=>!!el.locked||!!(layerOf(el)&&layerOf(el).locked)||!!(groupOf(el)&&groupOf(el).locked);
+function restackByLayer(){
+  const order=new Map((state.layers||[]).map((L,i)=>[L.id,i]));
+  state.elements=state.elements.map((e,i)=>[e,i])
+    .sort((a,b)=>((order.get(a[0].layerId)??0)-(order.get(b[0].layerId)??0))||a[1]-b[1])
+    .map(x=>x[0]);
+}
+/* subgroups live inside exactly one layer: el.group -> state.groups[gid]
+   {name,collapsed,hidden,locked,layerId}. Legacy/mixed groups are split
+   per layer, empty groups pruned, missing records recreated. */
+function normalizeGroups(){
+  if(!state.groups||typeof state.groups!=="object") state.groups={};
+  const byGid=new Map();
+  for(const el of state.elements){
+    if(!el.group) continue;
+    if(!byGid.has(el.group)) byGid.set(el.group,[]);
+    byGid.get(el.group).push(el);
+  }
+  for(const [gid,members] of byGid){
+    if(!state.groups[gid]) state.groups[gid]={name:"Subgroup",collapsed:false};
+    const g=state.groups[gid];
+    g.name=g.name||"Subgroup"; g.collapsed=!!g.collapsed;
+    g.hidden=!!g.hidden; g.locked=!!g.locked;
+    const layers=[...new Set(members.map(e=>e.layerId))];
+    g.layerId=layers.includes(g.layerId)?g.layerId:members[members.length-1].layerId;
+    for(const lid of layers){
+      if(lid===g.layerId) continue;
+      const nid="g"+nextId();
+      state.groups[nid]=Object.assign({},g,{layerId:lid});
+      members.filter(e=>e.layerId===lid).forEach(e=>e.group=nid);
+    }
+  }
+  for(const gid of Object.keys(state.groups))
+    if(!state.elements.some(e=>e.group===gid)) delete state.groups[gid];
+}
 function normalizeLayers(){
   if(state.layers) state.layers.forEach((L,i)=>{ if(!L.color) L.color=LAYER_PALETTE[i%LAYER_PALETTE.length]; });
   if(!Array.isArray(state.layers)||!state.layers.length){
@@ -1050,6 +1086,7 @@ function normalizeLayers(){
     for(const el of state.elements) if(!ids.has(el.layerId)) el.layerId=state.layers[0].id;
   }
   for(const el of state.elements) delete el._layerChecked;
+  normalizeGroups();
 }
 function setSelection(ids,primary){
   selectedIds=new Set(ids);
@@ -1235,7 +1272,8 @@ function applyTemplateItem(item){
     const locks=(JSON.parse(localStorage.getItem("zs_tpl_locks")||"{}"))[item.id];
     if(Array.isArray(locks)) state.elements.forEach((el,i)=>{ el.locked=!!locks[i]; });
   }catch(e){}
-  setSelection(state.elements.length?[state.elements[0].id]:[]); state.groups={};
+  setSelection(state.elements.length?[state.elements[0].id]:[]);
+  if(!made.groups) state.groups={}; normalizeGroups();
   commit(); syncAll();
   const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
 }
@@ -1243,6 +1281,7 @@ function currentDesign(){
   normalizeLayers();
   return {border:JSON.parse(JSON.stringify(state.border)),
           layers:JSON.parse(JSON.stringify(state.layers)),
+          groups:JSON.parse(JSON.stringify(state.groups||{})),
           elements:JSON.parse(JSON.stringify(state.elements))};
 }
 function saveAsTemplate(existingId){
@@ -1775,12 +1814,6 @@ function renderElList(){
     node.dataset.dropLabel=above?labelAbove:labelBelow;
     return above;
   };
-  const restackByLayer=()=>{
-    const order=new Map(state.layers.map((L,i)=>[L.id,i]));
-    state.elements=state.elements.map((e,i)=>[e,i])
-      .sort((a,b)=>((order.get(a[0].layerId)??0)-(order.get(b[0].layerId)??0))||a[1]-b[1])
-      .map(x=>x[0]);
-  };
   const moveLayer=(dragId,targetId,above)=>{
     if(!dragId||dragId===targetId) return;
     const disp=[...state.layers].reverse();
@@ -1795,6 +1828,38 @@ function renderElList(){
     restackByLayer();
     commit(true); renderElList(); drawPreview();
     toast("Layer moved: "+moved.name);
+  };
+  const subgroupMembers=gid=>state.elements.filter(e=>e.group===gid);
+  /* move whole subgroup to a layer, optionally beside an element (panel
+     above = higher in the stack); members stay together, order kept */
+  const moveSubgroup=(gid,targetLayerId,nearElId,above)=>{
+    const g=state.groups[gid]; if(!g||!targetLayerId) return;
+    const members=subgroupMembers(gid); if(!members.length) return;
+    const L=state.layers.find(x=>x.id===targetLayerId);
+    state.elements=state.elements.filter(e=>e.group!==gid);
+    members.forEach(e=>e.layerId=targetLayerId);
+    g.layerId=targetLayerId;
+    let at=state.elements.length;
+    if(nearElId){
+      const ti=state.elements.findIndex(e=>e.id===nearElId);
+      if(ti>=0) at=above?ti+1:ti;
+    }
+    state.elements.splice(at,0,...members);
+    restackByLayer();
+    if(L) L.collapsed=false;
+    commit(true); renderElList(); drawPreview();
+    toast("Subgroup "+(g.name||"")+" moved to "+(L?L.name:"layer"));
+  };
+  const joinSubgroup=(el,gid)=>{
+    const g=state.groups[gid]; if(!g) return;
+    const members=subgroupMembers(gid).filter(e=>e.id!==el.id);
+    state.elements=state.elements.filter(e=>e.id!==el.id);
+    el.group=gid; el.layerId=g.layerId;
+    const top=members.length?Math.max(...members.map(e=>state.elements.indexOf(e))):state.elements.length-1;
+    state.elements.splice(top+1,0,el);
+    restackByLayer(); g.collapsed=false;
+    commit(true); renderElList(); drawPreview();
+    toast("Moved into subgroup "+(g.name||""));
   };
 
   function renderElement(el,L,color){
@@ -1815,9 +1880,11 @@ function renderElList(){
     if(effHidden(el)) tx.style.opacity=".45";
     const lock=document.createElement("span"); lock.className="lock-ic";
     lock.textContent=effLocked(el)?"🔒":"🔓";
-    lock.title=(L&&L.locked)?"Locked by its layer":"Lock / unlock position";
+    const grp=groupOf(el);
+    lock.title=(L&&L.locked)?"Locked by its layer":(grp&&grp.locked)?"Locked by its subgroup":"Lock / unlock position";
     lock.addEventListener("click",ev=>{ ev.stopPropagation();
       if(L&&L.locked){ toast("Unlock the layer first: "+L.name); return; }
+      if(grp&&grp.locked){ toast("Unlock the subgroup first: "+(grp.name||"")); return; }
       el.locked=!el.locked;
       saveTplLocks(); commit(); renderElList(); drawPreview(); });
     const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
@@ -1850,7 +1917,9 @@ function renderElList(){
       ev.preventDefault(); ev.dataTransfer.dropEffect="move";
       const d=window.__zsDrag;
       if(d&&d.kind==="layer") ind(b,ev,"▲ layer above "+(L?L.name:""),"▼ layer below "+(L?L.name:""));
-      else ind(b,ev,"▲ drop above","▼ drop below");
+      else if(d&&d.kind==="subgroup") ind(b,ev,"▲ subgroup above","▼ subgroup below");
+      else ind(b,ev,el.group?"▲ drop above (into subgroup)":"▲ drop above",
+                      el.group?"▼ drop below (into subgroup)":"▼ drop below");
     });
     b.addEventListener("dragleave",()=>clearInd());
     b.addEventListener("drop",ev=>{
@@ -1858,12 +1927,15 @@ function renderElList(){
       const above=b.classList.contains("drop-above"); clearInd();
       const d=window.__zsDrag; window.__zsDrag=null;
       if(d&&d.kind==="layer"){ moveLayer(d.id,el.layerId,above); return; }
+      if(d&&d.kind==="subgroup"){ moveSubgroup(d.id,el.layerId,el.id,above); return; }
       const dragId=ev.dataTransfer.getData("text/plain");
       if(!dragId||dragId===el.id) return;
       const from=state.elements.findIndex(e=>e.id===dragId);
       if(from<0) return;
       const [moved]=state.elements.splice(from,1);
-      moved.layerId=el.layerId; /* dropping onto an element joins its layer */
+      moved.layerId=el.layerId; /* onto an element: joins its layer and
+        subgroup; onto an ungrouped element: leaves its subgroup */
+      moved.group=el.group||null;
       const ti=state.elements.findIndex(e=>e.id===el.id);
       state.elements.splice(above?ti+1:ti,0,moved);
       commit(true); renderElList(); drawPreview();
@@ -1871,39 +1943,89 @@ function renderElList(){
     box.appendChild(b);
   }
 
-  function renderGroupHead(el,L,color){
-    const g=state.groups[el.group];
-    const members=state.elements.filter(e=>e.group===el.group);
+  function renderGroupHead(gid,L,color){
+    const g=state.groups[gid];
+    const members=subgroupMembers(gid);
     const head=document.createElement("button"); head.type="button";
-    head.className="el-item group-head"+(members.every(m=>selectedIds.has(m.id))?" sel":"");
+    head.draggable=true; head.dataset.groupId=gid;
+    const allSel=members.length&&members.every(m=>selectedIds.has(m.id));
+    head.className="el-item group-head"+(allSel?" sel":"")+(g.hidden?" is-hidden":"");
     head.style.marginLeft="22px";
     head.style.width="calc(100% - 22px)";
     head.style.background=color+"77";
     head.style.borderLeft="6px solid "+color;
+    if(allSel) head.style.outline="2px solid var(--accent)";
+    head.title="Subgroup in "+L.name+". Click: select. Double-click: expand / collapse. Drag: move subgroup (drop on a layer to move it there). Drop elements here to add them. Right-click: options";
     const arrow=document.createElement("span"); arrow.textContent=g.collapsed?"▸":"▾";
+    arrow.title=g.collapsed?"Expand subgroup":"Collapse subgroup";
     arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; commit(); renderElList(); });
     const gt=document.createElement("span"); gt.className="t";
-    gt.textContent="⊞ "+(g.name||"Group")+" ("+members.length+")";
+    gt.textContent="⊞ "+(g.name||"Subgroup")+" ("+members.length+")";
+    if(g.hidden) gt.style.opacity=".45";
+    const glock=document.createElement("span"); glock.className="lock-ic";
+    glock.textContent=g.locked?"🔒":"🔓"; glock.title=g.locked?"Unlock subgroup":"Lock subgroup";
+    glock.addEventListener("click",ev=>{ ev.stopPropagation();
+      g.locked=!g.locked; commit(true); renderElList(); drawPreview(); });
     const geye=document.createElement("span");
-    geye.textContent=members.every(m=>m.hidden)?"🙈":"👁"; geye.title="Show / hide group";
+    geye.textContent=g.hidden?"🙈":"👁"; geye.title=g.hidden?"Show subgroup":"Hide subgroup";
     geye.addEventListener("click",ev=>{ ev.stopPropagation();
-      const hide=!members.every(m=>m.hidden); members.forEach(m=>m.hidden=hide);
-      commit(); renderElList(); drawPreview(); });
+      g.hidden=!g.hidden; commit(true); renderElList(); drawPreview(); });
     const gpen=document.createElement("span");
-    gpen.textContent="✏️"; gpen.title="Rename group";
+    gpen.textContent="✏️"; gpen.title="Rename subgroup";
     gpen.addEventListener("click",ev=>{ ev.stopPropagation();
-      const name=prompt("Group name",g.name||"Group");
+      const name=prompt("Subgroup name",g.name||"Subgroup");
       if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); } });
-    head.append(arrow,gt,gpen,geye);
+    const gun=document.createElement("span");
+    gun.textContent="⊟"; gun.title="Ungroup subgroup (elements stay in "+L.name+")";
+    gun.addEventListener("click",ev=>{ ev.stopPropagation();
+      members.forEach(m=>m.group=null); delete state.groups[gid];
+      commit(true); renderElList(); drawPreview(); toast("Subgroup ungrouped"); });
+    head.append(arrow,gt,gpen,gun,glock,geye);
     head.addEventListener("click",ev=>{
       const ids=members.map(m=>m.id);
+      /* already exactly this subgroup: keep node so dblclick can fire */
+      if(!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&allSel&&selectedIds.size===ids.length){
+        syncProps(); drawPreview(); return;
+      }
       if(ev.ctrlKey||ev.metaKey||ev.shiftKey) setSelection([...new Set([...selectedIds,...ids])],ids[ids.length-1]);
       else setSelection(ids);
       renderElList(); syncProps(); drawPreview();
     });
-    head.addEventListener("dblclick",()=>{
-      const name=prompt("Group name",g.name||"Group");
-      if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); }
+    head.addEventListener("dblclick",ev=>{
+      ev.preventDefault();
+      g.collapsed=!g.collapsed; commit(); renderElList();
+    });
+    head.addEventListener("dragstart",ev=>{
+      window.__zsDrag={kind:"subgroup",id:gid};
+      ev.dataTransfer.setData("text/plain","subgroup:"+gid);
+      ev.dataTransfer.effectAllowed="move";
+      head.classList.add("dragging");
+    });
+    head.addEventListener("dragend",()=>{ window.__zsDrag=null; clearInd(); head.classList.remove("dragging"); });
+    head.addEventListener("dragover",ev=>{
+      ev.preventDefault(); ev.dataTransfer.dropEffect="move";
+      const d=window.__zsDrag;
+      if(d&&d.kind==="layer") ind(head,ev,"▲ layer above "+L.name,"▼ layer below "+L.name);
+      else if(d&&d.kind==="subgroup"){
+        if(d.id===gid){ clearInd(); return; }
+        ind(head,ev,"▲ subgroup above","▼ subgroup below");
+      }else{
+        clearInd(); head.classList.add("drop");
+        head.dataset.dropLabel="into "+(g.name||"subgroup");
+      }
+    });
+    head.addEventListener("dragleave",()=>clearInd());
+    head.addEventListener("drop",ev=>{
+      ev.preventDefault();
+      const above=head.classList.contains("drop-above"); clearInd();
+      const d=window.__zsDrag; window.__zsDrag=null;
+      if(d&&d.kind==="layer"){ moveLayer(d.id,L.id,above); return; }
+      if(d&&d.kind==="subgroup"){
+        if(d.id!==gid) moveSubgroup(d.id,L.id,members[members.length-1].id,above);
+        return;
+      }
+      const el=state.elements.find(x=>x.id===ev.dataTransfer.getData("text/plain"));
+      if(el&&el.group!==gid) joinSubgroup(el,gid);
     });
     box.appendChild(head);
   }
@@ -1964,7 +2086,7 @@ function renderElList(){
         ind(row,ev,"▲ above "+L.name,"▼ below "+L.name);
       }else{
         clearInd(); row.classList.add("drop");
-        row.dataset.dropLabel="into "+L.name;
+        row.dataset.dropLabel=(d&&d.kind==="subgroup"?"subgroup into ":"into ")+L.name;
       }
     });
     row.addEventListener("dragleave",()=>clearInd());
@@ -1973,9 +2095,12 @@ function renderElList(){
       const above=row.classList.contains("drop-above"); clearInd();
       const d=window.__zsDrag; window.__zsDrag=null;
       if(d&&d.kind==="layer"){ moveLayer(d.id,L.id,above); return; }
+      if(d&&d.kind==="subgroup"){ moveSubgroup(d.id,L.id); return; }
       const el=state.elements.find(x=>x.id===ev.dataTransfer.getData("text/plain"));
-      if(!el||el.layerId===L.id) return;
-      el.layerId=L.id; L.collapsed=false;
+      if(!el) return;
+      if(el.layerId===L.id&&!el.group) return;
+      /* dropping on a layer row takes the element out of any subgroup */
+      el.layerId=L.id; el.group=null; L.collapsed=false;
       restackByLayer();
       commit(true); renderElList(); drawPreview();
       toast("Moved to "+L.name);
@@ -1987,7 +2112,7 @@ function renderElList(){
       if(el.group&&state.groups&&state.groups[el.group]){
         if(!seenGroups.has(el.group)){
           seenGroups.add(el.group);
-          renderGroupHead(el,L,color);
+          renderGroupHead(el.group,L,color);
         }
         if(state.groups[el.group].collapsed) return;
       }
@@ -2204,7 +2329,7 @@ $("dup-el").addEventListener("click",()=>{
       if(!gidMap[copy.group]){
         gidMap[copy.group]="g"+nextId();
         state.groups[gidMap[copy.group]]=Object.assign({},state.groups[copy.group],
-          {name:((state.groups[copy.group]||{}).name||"Group")+" copy"});
+          {name:((state.groups[copy.group]||{}).name||"Subgroup")+" copy",layerId:copy.layerId});
       }
       copy.group=gidMap[copy.group];
     }
@@ -2224,16 +2349,23 @@ $("group-els").addEventListener("click",()=>{
   if(!state.groups) state.groups={};
   const gid="g"+nextId();
   const n=Object.keys(state.groups).length+1;
-  state.groups[gid]={name:"Group "+n,collapsed:false};
+  /* a subgroup lives in one layer: mixed selection joins the layer of
+     its topmost element */
+  const topEl=els.reduce((a,e)=>state.elements.indexOf(e)>state.elements.indexOf(a)?e:a,els[0]);
+  const targetLayer=topEl.layerId;
+  const movedLayers=new Set(els.map(e=>e.layerId)).size>1;
+  state.groups[gid]={name:"Subgroup "+n,collapsed:false,hidden:false,locked:false,layerId:targetLayer};
   /* bring members together at the topmost member, keeping their order */
   const topIdx=Math.max(...els.map(e=>state.elements.indexOf(e)));
   const rest=state.elements.filter(e=>!selectedIds.has(e.id));
   const insertAt=rest.length-(state.elements.length-1-topIdx);
-  els.forEach(e=>e.group=gid);
+  els.forEach(e=>{ e.group=gid; e.layerId=targetLayer; });
   rest.splice(Math.max(0,insertAt),0,...els);
   state.elements=rest;
+  restackByLayer();
+  const L=state.layers.find(x=>x.id===targetLayer); if(L) L.collapsed=false;
   commit(true); renderElList(); drawPreview();
-  toast("Grouped "+els.length+" layers");
+  toast("Grouped "+els.length+" elements into subgroup"+(movedLayers&&L?" in "+L.name:""));
 });
 $("ungroup-els").addEventListener("click",()=>{
   const els=selEls().filter(e=>e.group); if(!els.length) return;
@@ -4122,12 +4254,36 @@ document.addEventListener("contextmenu",e=>{
         window.__zsActiveLayer=state.layers[0].id;
         commit(true); renderElList(); syncProps(); drawPreview(); }]
     ];
+  }else if(item.dataset.groupId&&state.groups&&state.groups[item.dataset.groupId]){
+    const gid=item.dataset.groupId, g=state.groups[gid];
+    const members=state.elements.filter(x=>x.group===gid);
+    setSelection(members.map(m=>m.id)); renderElList(); syncProps(); drawPreview();
+    items=[
+      [g.collapsed?"▾ Expand subgroup":"▸ Collapse subgroup",()=>{
+        g.collapsed=!g.collapsed; commit(); renderElList(); }],
+      ["✏️ Rename subgroup",()=>{ const n=prompt("Subgroup name",g.name||"Subgroup");
+        if(n!==null&&n.trim()){ g.name=n.trim(); commit(true); renderElList(); } }],
+      [g.hidden?"👁 Show subgroup":"🙈 Hide subgroup",()=>{ g.hidden=!g.hidden;
+        commit(true); renderElList(); drawPreview(); }],
+      [g.locked?"🔓 Unlock subgroup":"🔒 Lock subgroup",()=>{ g.locked=!g.locked;
+        commit(true); renderElList(); drawPreview(); }],
+      ...state.layers.filter(x=>x.id!==g.layerId).map(x=>
+        ["➡ Move subgroup to "+x.name,()=>{
+          members.forEach(m=>m.layerId=x.id); g.layerId=x.id; x.collapsed=false;
+          restackByLayer(); commit(true); renderElList(); drawPreview();
+          toast("Subgroup moved to "+x.name); }]),
+      ["⊟ Ungroup subgroup",()=>{
+        members.forEach(m=>m.group=null); delete state.groups[gid];
+        commit(true); renderElList(); drawPreview(); toast("Subgroup ungrouped"); }]
+    ];
   }else{
     item.click();
     const el=sel(); if(!el) return;
     items=[
       ["✏️ Rename",()=>{ const n=prompt("Element name",el.name||"");
         if(n!==null){ el.name=n.trim(); commit(true); renderElList(); } }],
+      ...(el.group?[["⊟ Remove from subgroup",()=>{ el.group=null;
+        commit(true); renderElList(); drawPreview(); }]]:[]),
       ["⧉ Duplicate",()=>$("dup-el").click()],
       ["⧉ Copy",()=>window.__zsCopy&&window.__zsCopy()],
       ["📋 Paste",()=>window.__zsPaste&&window.__zsPaste()],
