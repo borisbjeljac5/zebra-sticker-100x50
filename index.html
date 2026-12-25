@@ -2188,7 +2188,7 @@ function syncProps(){
   $("shape-props").hidden=!el||isText;
   $("mod-text").classList.toggle("disabled",!(isText||isValue));
   $("mod-font").classList.toggle("disabled",!isText);
-  ["p-font","p-size","p-size-range","fit-btn"].forEach(id=>{ $(id).disabled=!isText; });
+  ["p-size","p-size-range","fit-btn"].forEach(id=>{ $(id).disabled=!isText; }); $("p-font").disabled=false;
   $("p-text").disabled=!(isText||isValue);
   $("p-text").contentEditable=(isText||isValue)?"true":"false";
   document.querySelectorAll("[data-rich]").forEach(b=>b.disabled=!isText);
