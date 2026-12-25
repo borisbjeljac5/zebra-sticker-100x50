@@ -4074,6 +4074,15 @@ loadLayout();
   }
 })();
 
+document.addEventListener("pointermove",ev=>{
+  if(ev.buttons&&document.body.classList.contains("free-workspace")){
+    const m=70;
+    if(ev.clientY<m) window.scrollBy(0,-18);
+    else if(ev.clientY>innerHeight-m) window.scrollBy(0,18);
+    if(ev.clientX<m) window.scrollBy(-18,0);
+    else if(ev.clientX>innerWidth-m) window.scrollBy(18,0);
+  }
+},true);
 </script>
 </body>
 </html>
