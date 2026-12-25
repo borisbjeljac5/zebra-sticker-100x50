@@ -4120,6 +4120,25 @@ document.addEventListener("pointerdown",e=>{
     window._zTop=(window._zTop||100)+1; m.style.zIndex=window._zTop;
   }
 },true);
+(function(){
+  const keys=["zs_free_pos","zs_module_sizes","zs_free","zs_layout","zs_grid_snap"];
+  const snap=()=>{const o={};keys.forEach(k=>o[k]=localStorage.getItem(k));return o;};
+  let last=JSON.stringify(snap());
+  fetch("/api/layout").then(r=>r.ok?r.json():null).then(d=>{
+    if(d&&d.layout&&JSON.stringify(d.layout)!==last&&!sessionStorage.getItem("zs_layout_synced")){
+      keys.forEach(k=>{ if(d.layout[k]==null) localStorage.removeItem(k);
+        else localStorage.setItem(k,d.layout[k]); });
+      sessionStorage.setItem("zs_layout_synced","1"); location.reload();
+    }
+  }).catch(()=>{});
+  setInterval(()=>{
+    const cur=JSON.stringify(snap());
+    if(cur!==last){ last=cur;
+      fetch("/api/layout",{method:"PUT",headers:{"content-type":"application/json"},
+        body:JSON.stringify({layout:snap()})}).catch(()=>{});
+    }
+  },4000);
+})();
 </script>
 </body>
 </html>
