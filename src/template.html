@@ -366,7 +366,9 @@ main{position:relative}
   margin:4px 0;cursor:pointer;border:1px solid var(--line);font-weight:700}
 .layer-chip.active{outline:2px solid var(--accent)}
 .layer-chip.drop{outline:3px dashed var(--accent)}
-#ctx-menu{z-index:400 !important}
+#ctx-menu{position:fixed;z-index:400 !important;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:200px}
+#ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
+#ctx-menu button:hover{background:var(--accent-soft)}
 </style>
 </head>
 <body>
@@ -1650,10 +1652,14 @@ function drawPreview(){
   if(typeof showOutlines==="undefined"||showOutlines){
     const px2=canvas.width/LABEL_W;
     pctx.save();
-    pctx.strokeStyle="rgba(120,130,140,.75)"; pctx.lineWidth=1;
+    pctx.lineWidth=1.2;
     pctx.setLineDash([4,3]);
     for(const el of state.elements){
       if(effHidden(el)) continue;
+      const lay=layerOf(el);
+      pctx.strokeStyle=(lay&&window.__zsLayerColor)
+        ?window.__zsLayerColor(lay,state.layers.indexOf(lay))
+        :"rgba(120,130,140,.75)";
       const cs=[[0,0],[1,0],[1,1],[0,1]].map(([fx,fy])=>elCorner(el,fx,fy));
       pctx.beginPath();
       cs.forEach((c,i)=>i?pctx.lineTo(c.x*px2,c.y*px2):pctx.moveTo(c.x*px2,c.y*px2));
@@ -1760,6 +1766,7 @@ function renderElList(){
       if(state.groups[el.group].collapsed) return;
     }
     const b=document.createElement("button"); b.type="button"; b.draggable=true;
+    b.dataset.elId=el.id;
     b.className="el-item"+(selectedIds.has(el.id)?" sel":"")+(el.group?" grouped":"")+(effHidden(el)?" is-hidden":"");
     const kind=document.createElement("span"); kind.className="kind";
     kind.textContent=el.type==="text"?"T":el.type==="line"?"—":el.type==="rect"?"▭":el.type==="barcode"?"▦":el.type==="qr"?"▩":el.type==="image"?"🖼":el.type==="rfid"?"📡":"◯";
@@ -3751,8 +3758,6 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       ["⧉ Copy element(s)",copyEls],
       ["📋 Paste",pasteEls],
       ["⧉ Duplicate",()=>$("dup-el").click()],
-        ["⧉ Copy",()=>window.__zsCopy&&window.__zsCopy()],
-        [el.hidden?"👁 Show":"🙈 Hide",()=>{ el.hidden=!el.hidden; commit(true); renderElList(); drawPreview(); }],
       ["🗑 Delete",()=>$("del-el").click()]
     ];
     for(const [label,fn] of items){
@@ -3929,12 +3934,24 @@ setInterval(()=>{
         if(el){ el.layerId=L.id; commit(true); renderElList(); drawPreview(); renderChips();
           toast("Moved to "+L.name); }
       });
+      const opts=document.createElement("button");
+      opts.type="button"; opts.className="layer-opts"; opts.textContent="⋮ Options";
+      opts.style.marginLeft="auto";
+      opts.addEventListener("click",e=>{
+        e.stopPropagation();
+        chip.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,
+          clientX:e.clientX,clientY:e.clientY}));
+      });
+      chip.appendChild(opts);
       panel.appendChild(chip);
     });
-    /* colour element chips by layer */
+    colorElChips();
+  }
+  /* colour element chips by layer */
+  function colorElChips(){
+    if(!state.layers) return;
     document.querySelectorAll("#el-list .el-item:not(.group-head)").forEach(item=>{
-      const name=item.querySelector(".t")?.textContent||"";
-      const el=state.elements.find(x=>(x.name||x.text||"").startsWith(name.slice(0,12)));
+      const el=state.elements.find(x=>x.id===item.dataset.elId);
       if(!el||!el.layerId) return;
       const i=state.layers.findIndex(L=>L.id===el.layerId);
       if(i<0) return;
@@ -3945,11 +3962,10 @@ setInterval(()=>{
   setInterval(()=>{
     const sig=JSON.stringify((state.layers||[]).map(L=>[L.id,L.name,L.color,L.hidden,L.locked,
       state.elements.filter(e=>e.layerId===L.id).length]))+window.__zsActiveLayer;
-    if(sig!==__chipSig){ __chipSig=sig; renderChips(); }
+    if(sig!==__chipSig){ __chipSig=sig; renderChips(); } else colorElChips();
   },1200);
   renderChips();
-  /* outlines coloured by layer: patch preview draw after outlines */
-  const origDraw=window.drawPreview;
+  drawPreview(); /* outlines coloured by layer from first paint */
 })();
 
 
@@ -3986,10 +4002,8 @@ document.addEventListener("contextmenu",e=>{
       ["📋 Paste into layer",()=>{ window.__zsPaste&&window.__zsPaste();
         selEls().forEach(x=>x.layerId=L.id); commit(true); renderElList(); drawPreview(); }],
       [L.locked?"🔓 Unlock layer":"🔒 Lock layer",()=>{ L.locked=!L.locked;
-        state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.locked=L.locked);
         commit(true); renderElList(); drawPreview(); }],
       [L.hidden?"👁 Show layer":"🙈 Hide layer",()=>{ L.hidden=!L.hidden;
-        state.elements.filter(x=>x.layerId===L.id).forEach(x=>x.hidden=L.hidden);
         commit(true); renderElList(); drawPreview(); }],
       ["✏️ Rename layer",()=>{ const n=prompt("Layer name",L.name);
         if(n&&n.trim()){ L.name=n.trim(); commit(true); renderElList(); } }]
