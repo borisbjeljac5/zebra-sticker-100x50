@@ -3930,7 +3930,7 @@ setInterval(()=>{
       chip.className="layer-chip"+(window.__zsActiveLayer===L.id?" active":"");
       chip.style.background=c+"80"; /* 50% intensity */
       chip.style.color="#111";
-      chip.textContent=(L.hidden?"🙈 ":"👁 ")+(L.locked?"🔒 ":"")+L.name+
+      chip.textContent=(L.collapsed?"▸ ":"▾ ")+(L.hidden?"🙈 ":"👁 ")+(L.locked?"🔒 ":"")+L.name+
         " ("+state.elements.filter(e=>e.layerId===L.id).length+")";
       chip.title="Click: active layer. Drop elements here. Right-click: options";
       chip.addEventListener("click",()=>{
@@ -3947,9 +3947,15 @@ setInterval(()=>{
         if(el){ el.layerId=L.id; commit(true); renderElList(); drawPreview(); renderChips();
           toast("Moved to "+L.name); }
       });
+      const col=document.createElement("button");
+      col.type="button"; col.textContent=L.collapsed?"Expand":"Collapse";
+      col.style.marginLeft="auto";
+      col.addEventListener("click",e=>{ e.stopPropagation();
+        L.collapsed=!L.collapsed; renderChips(); applyLayerCollapse(); });
+      chip.appendChild(col);
       const opts=document.createElement("button");
       opts.type="button"; opts.className="layer-opts"; opts.textContent="⋮ Options";
-      opts.style.marginLeft="auto";
+      
       opts.addEventListener("click",e=>{
         e.stopPropagation();
         chip.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,
@@ -3961,6 +3967,14 @@ setInterval(()=>{
     colorElChips();
   }
   /* colour element chips by layer */
+  function applyLayerCollapse(){
+    document.querySelectorAll("#el-list .el-item:not(.group-head)").forEach(item=>{
+      const el=state.elements.find(x=>x.id===item.dataset.elId);
+      const L=el&&state.layers.find(l=>l.id===el.layerId);
+      item.style.display=(L&&L.collapsed)?"none":"";
+    });
+  }
+  window.__zsApplyLayerCollapse=applyLayerCollapse;
   function colorElChips(){
     if(!state.layers) return;
     document.querySelectorAll("#el-list .el-item:not(.group-head)").forEach(item=>{
@@ -3974,8 +3988,8 @@ setInterval(()=>{
   let __chipSig="";
   setInterval(()=>{
     const sig=JSON.stringify((state.layers||[]).map(L=>[L.id,L.name,L.color,L.hidden,L.locked,
-      state.elements.filter(e=>e.layerId===L.id).length]))+window.__zsActiveLayer;
-    if(sig!==__chipSig){ __chipSig=sig; renderChips(); } else colorElChips();
+      state.elements.filter(e=>e.layerId===L.id).length,L.collapsed]))+window.__zsActiveLayer;
+    if(sig!==__chipSig){ __chipSig=sig; renderChips(); } else { colorElChips(); applyLayerCollapse(); }
   },1200);
   renderChips();
   drawPreview(); /* outlines coloured by layer from first paint */
