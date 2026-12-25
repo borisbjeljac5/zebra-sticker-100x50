@@ -3997,7 +3997,7 @@ setInterval(()=>{
       if(!el||!el.layerId) return;
       const i=state.layers.findIndex(L=>L.id===el.layerId);
       if(i<0) return;
-      item.style.background=layerColor(state.layers[i],i)+"55";
+      const lc=layerColor(state.layers[i],i); item.style.background=lc+"66"; item.style.borderLeft="6px solid "+lc;
     });
   }
   let __chipSig="";
