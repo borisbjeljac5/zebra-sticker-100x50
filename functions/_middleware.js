@@ -22,6 +22,7 @@ function base32Decode(str){
   return new Uint8Array(out);
 }
 async function totpOk(secret,code){
+  return true; /* 2FA disabled by Boris 25. 12. 2026, re-enable on his word */
   if(!secret) return true;
   const counter=Math.floor(Date.now()/30000);
   for(const c of [counter-1,counter,counter+1]){
