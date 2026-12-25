@@ -75,8 +75,7 @@ function loginPage(error,qrToken) {
          autofocus required aria-label="PIN">
   <label class="remember"><input type="checkbox" name="remember" value="24h">
     Remember this browser for 24 hours</label>
-  <input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code"
-         placeholder="6-digit code" aria-label="Authenticator code" style="margin-top:10px">
+  
   <button type="submit">Unlock</button>
   <div id="qrbox" style="margin-top:18px"></div>
   <script>
@@ -169,7 +168,7 @@ export async function onRequest(context) {
       <form method="POST" style="font-family:system-ui;max-width:320px;margin:40px auto;text-align:center">
       <h2>Approve zebralab login</h2><input type="hidden" name="t" value="${t}">
       <p><input name="pin" type="password" inputmode="numeric" placeholder="PIN" required style="font-size:22px;width:100%;padding:10px"></p>
-      <p><input name="totp" inputmode="numeric" placeholder="6-digit code" style="font-size:22px;width:100%;padding:10px"></p>
+      <p></p>
       <button style="width:100%;padding:12px;font-size:16px">Approve</button></form>`,
       {headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
   }
