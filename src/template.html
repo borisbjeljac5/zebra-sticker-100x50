@@ -208,7 +208,14 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .el-item.grouped{margin-left:16px;width:calc(100% - 16px)}
 .el-item.group-head{background:var(--accent-soft);font-weight:700}
 .el-item[draggable=true]{cursor:grab}
-.el-item.drop-before{box-shadow:0 -2px 0 var(--accent)}
+.el-item,.layer-row{position:relative}
+.drop-above::before,.drop-below::after{content:attr(data-drop-label);position:absolute;left:-4px;right:-4px;height:5px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px #fff,0 0 14px 4px var(--accent);z-index:50;pointer-events:none;font-size:11px;font-weight:800;color:#fff;text-align:right;padding-right:6px;line-height:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.drop-above::before{top:-7px}
+.drop-below::after{bottom:-7px}
+.layer-row.drop{outline:4px solid var(--accent);outline-offset:1px;box-shadow:0 0 16px 4px var(--accent)}
+.layer-row[draggable=true]{cursor:grab}
+.layer-row.drop::after{content:attr(data-drop-label);position:absolute;right:6px;top:-10px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;box-shadow:0 0 12px var(--accent);z-index:50;pointer-events:none}
+.layer-row.dragging,.el-item.dragging{opacity:.45}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
 .el-tools{position:absolute;display:flex;gap:2px;pointer-events:auto;transform:translate(-50%,-100%);
   background:#232a2e;border:2px solid #fff;border-radius:12px;padding:3px;
@@ -1745,6 +1752,37 @@ function renderElList(){
      [...picker.options].some(o=>o.value===window.__zsActiveLayer))
     picker.value=window.__zsActiveLayer;
   const box=$("el-list"); box.innerHTML="";
+  const clearInd=()=>box.querySelectorAll(".drop-above,.drop-below,.drop").forEach(n=>{
+    n.classList.remove("drop-above","drop-below","drop"); n.removeAttribute("data-drop-label"); });
+  const ind=(node,ev,labelAbove,labelBelow)=>{
+    const r=node.getBoundingClientRect();
+    const above=ev.clientY<r.top+r.height/2;
+    clearInd();
+    node.classList.add(above?"drop-above":"drop-below");
+    node.dataset.dropLabel=above?labelAbove:labelBelow;
+    return above;
+  };
+  const restackByLayer=()=>{
+    const order=new Map(state.layers.map((L,i)=>[L.id,i]));
+    state.elements=state.elements.map((e,i)=>[e,i])
+      .sort((a,b)=>((order.get(a[0].layerId)??0)-(order.get(b[0].layerId)??0))||a[1]-b[1])
+      .map(x=>x[0]);
+  };
+  const moveLayer=(dragId,targetId,above)=>{
+    if(!dragId||dragId===targetId) return;
+    const disp=[...state.layers].reverse();
+    const from=disp.findIndex(L=>L.id===dragId);
+    if(from<0) return;
+    const [moved]=disp.splice(from,1);
+    let to=disp.findIndex(L=>L.id===targetId);
+    if(to<0) return;
+    if(!above) to+=1;
+    disp.splice(to,0,moved);
+    state.layers=disp.reverse();
+    restackByLayer();
+    commit(true); renderElList(); drawPreview();
+    toast("Layer moved: "+moved.name);
+  };
 
   function renderElement(el,L,color){
     const b=document.createElement("button"); b.type="button"; b.draggable=true;
@@ -1789,20 +1827,32 @@ function renderElList(){
       if(name!==null){ el.name=name.trim(); commit(true); renderElList(); }
     });
     b.addEventListener("dragstart",ev=>{
+      window.__zsDrag={kind:"element",id:el.id};
       ev.dataTransfer.setData("text/plain",el.id);
       ev.dataTransfer.effectAllowed="move";
+      b.classList.add("dragging");
     });
-    b.addEventListener("dragover",ev=>{ ev.preventDefault(); b.classList.add("drop-before"); });
-    b.addEventListener("dragleave",()=>b.classList.remove("drop-before"));
+    b.addEventListener("dragend",()=>{ window.__zsDrag=null; clearInd(); b.classList.remove("dragging"); });
+    b.addEventListener("dragover",ev=>{
+      ev.preventDefault(); ev.dataTransfer.dropEffect="move";
+      const d=window.__zsDrag;
+      if(d&&d.kind==="layer") ind(b,ev,"▲ layer above "+(L?L.name:""),"▼ layer below "+(L?L.name:""));
+      else ind(b,ev,"▲ drop above","▼ drop below");
+    });
+    b.addEventListener("dragleave",()=>clearInd());
     b.addEventListener("drop",ev=>{
-      ev.preventDefault(); b.classList.remove("drop-before");
+      ev.preventDefault();
+      const above=b.classList.contains("drop-above"); clearInd();
+      const d=window.__zsDrag; window.__zsDrag=null;
+      if(d&&d.kind==="layer"){ moveLayer(d.id,el.layerId,above); return; }
       const dragId=ev.dataTransfer.getData("text/plain");
       if(!dragId||dragId===el.id) return;
       const from=state.elements.findIndex(e=>e.id===dragId);
       if(from<0) return;
       const [moved]=state.elements.splice(from,1);
       moved.layerId=el.layerId; /* dropping onto an element joins its layer */
-      state.elements.splice(state.elements.findIndex(e=>e.id===el.id)+1,0,moved);
+      const ti=state.elements.findIndex(e=>e.id===el.id);
+      state.elements.splice(above?ti+1:ti,0,moved);
       commit(true); renderElList(); drawPreview();
     });
     box.appendChild(b);
@@ -1854,10 +1904,10 @@ function renderElList(){
     const row=document.createElement("div");
     row.className="layer-row"+(window.__zsActiveLayer===L.id?" active":"");
     row.dataset.layerId=L.id;
-    row.tabIndex=0;
+    row.tabIndex=0; row.draggable=true;
     row.style.background=color+"80"; /* 50% intensity */
     row.style.borderLeft="6px solid "+color;
-    row.title="Click: active layer. Double-click: expand / collapse. Right-click: options. Drop elements here to move them into this layer";
+    row.title="Drag to reorder layers. Click: active layer. Double-click: expand / collapse. Right-click: options. Drop elements here to move them into this layer";
     const eye=document.createElement("span"); eye.className="eye";
     eye.textContent=L.hidden?"🙈":"👁"; eye.title=L.hidden?"Show layer":"Hide layer";
     eye.addEventListener("click",ev=>{ ev.stopPropagation();
@@ -1886,13 +1936,34 @@ function renderElList(){
       ev.preventDefault();
       L.collapsed=!L.collapsed; commit(); renderElList();
     });
-    row.addEventListener("dragover",ev=>{ ev.preventDefault(); row.classList.add("drop"); });
-    row.addEventListener("dragleave",()=>row.classList.remove("drop"));
+    row.addEventListener("dragstart",ev=>{
+      window.__zsDrag={kind:"layer",id:L.id};
+      ev.dataTransfer.setData("text/plain","layer:"+L.id);
+      ev.dataTransfer.effectAllowed="move";
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend",()=>{ window.__zsDrag=null; clearInd(); row.classList.remove("dragging"); });
+    row.addEventListener("dragover",ev=>{
+      ev.preventDefault(); ev.dataTransfer.dropEffect="move";
+      const d=window.__zsDrag;
+      if(d&&d.kind==="layer"){
+        if(d.id===L.id){ clearInd(); return; }
+        ind(row,ev,"▲ above "+L.name,"▼ below "+L.name);
+      }else{
+        clearInd(); row.classList.add("drop");
+        row.dataset.dropLabel="into "+L.name;
+      }
+    });
+    row.addEventListener("dragleave",()=>clearInd());
     row.addEventListener("drop",ev=>{
-      ev.preventDefault(); row.classList.remove("drop");
+      ev.preventDefault();
+      const above=row.classList.contains("drop-above"); clearInd();
+      const d=window.__zsDrag; window.__zsDrag=null;
+      if(d&&d.kind==="layer"){ moveLayer(d.id,L.id,above); return; }
       const el=state.elements.find(x=>x.id===ev.dataTransfer.getData("text/plain"));
       if(!el||el.layerId===L.id) return;
       el.layerId=L.id; L.collapsed=false;
+      restackByLayer();
       commit(true); renderElList(); drawPreview();
       toast("Moved to "+L.name);
     });
