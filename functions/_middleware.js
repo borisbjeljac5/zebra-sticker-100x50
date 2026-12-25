@@ -176,3 +176,5 @@ export async function onRequest(context) {
   if (ok) return next();
   return loginPage(false);
 }
+
+/* 2FA deploy trigger */
