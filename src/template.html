@@ -3957,7 +3957,7 @@ setInterval(()=>{
   /* colour element chips by layer */
   function applyLayerCollapse(){
     const chips=[...panel.querySelectorAll(".layer-chip")];
-    document.querySelectorAll("#el-list .el-item:not(.group-head)").forEach(item=>{
+    document.querySelectorAll(".el-item:not(.group-head)").forEach(item=>{
       const el=state.elements.find(x=>x.id===item.dataset.elId);
       const li=el?state.layers.findIndex(l=>l.id===el.layerId):-1;
       const L=li>=0?state.layers[li]:null;
@@ -3972,7 +3972,7 @@ setInterval(()=>{
     state.layers.forEach((L,li)=>{
       let anchor=chips[li]; if(!anchor) return;
       state.elements.filter(e=>e.layerId===L.id).forEach(el=>{
-        const item=document.querySelector('#el-list .el-item[data-el-id="'+el.id+'"]');
+        const item=document.querySelector('.el-item[data-el-id="'+el.id+'"]');
         if(item){ anchor.after(item); anchor=item; }
       });
     });
@@ -3980,7 +3980,7 @@ setInterval(()=>{
   window.__zsApplyLayerCollapse=applyLayerCollapse;
   function colorElChips(){
     if(!state.layers) return;
-    document.querySelectorAll("#el-list .el-item:not(.group-head)").forEach(item=>{
+    document.querySelectorAll(".el-item:not(.group-head)").forEach(item=>{
       const el=state.elements.find(x=>x.id===item.dataset.elId);
       if(!el||!el.layerId) return;
       const i=state.layers.findIndex(L=>L.id===el.layerId);
