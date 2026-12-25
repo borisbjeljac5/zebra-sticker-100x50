@@ -1803,7 +1803,10 @@ function renderElList(){
   if(picker&&picker.value!==window.__zsActiveLayer&&
      [...picker.options].some(o=>o.value===window.__zsActiveLayer))
     picker.value=window.__zsActiveLayer;
-  const box=$("el-list"); box.innerHTML="";
+  const box=$("el-list");
+  const scroller=box.closest(".module-body");
+  const keepScroll=scroller?scroller.scrollTop:0;
+  box.innerHTML="";
   const clearInd=()=>box.querySelectorAll(".drop-above,.drop-below,.drop").forEach(n=>{
     n.classList.remove("drop-above","drop-below","drop"); n.removeAttribute("data-drop-label"); });
   const ind=(node,ev,labelAbove,labelBelow)=>{
@@ -1899,6 +1902,9 @@ function renderElList(){
         const ids=new Set(selectedIds);
         if(ids.has(el.id)&&ids.size>1) ids.delete(el.id); else ids.add(el.id);
         setSelection([...ids],el.id);
+      }else if(el.group&&state.groups&&state.groups[el.group]){
+        /* grouped element: select its whole subgroup */
+        setSelection(state.elements.filter(x=>x.group===el.group).map(x=>x.id),el.id);
       }else setSelection([el.id]);
       renderElList(); syncProps(); drawPreview();
     });
@@ -2119,6 +2125,7 @@ function renderElList(){
       renderElement(el,L,color);
     });
   });
+  if(scroller&&keepScroll) scroller.scrollTop=keepScroll;
   $("group-els").disabled=selEls().length<2;
   $("ungroup-els").disabled=!selEls().some(e=>e.group);
 }
@@ -4103,17 +4110,6 @@ document.addEventListener("pointerdown",e=>{
 
 /* ---- layer/group right-click, group selection, link icon ---- */
 (function(){
-  document.addEventListener("click",e=>{
-    const item=e.target.closest("#el-list .el-item:not(.group-head)");
-    if(!item) return;
-    const name=item.querySelector(".t")?.textContent||"";
-    const el=state.elements.find(x=>(x.name||"")===name)||sel();
-    if(el&&el.group&&state.groups&&state.groups[el.group]){
-      const ids=state.elements.filter(x=>x.group===el.group).map(x=>x.id);
-      setSelection(ids); renderElList(); syncProps(); drawPreview();
-      e.stopPropagation(); e.preventDefault();
-    }
-  },true);
   const ovLink=$("ov-link");
   setInterval(()=>{
     const els=selEls();
@@ -4145,7 +4141,7 @@ setInterval(()=>{
   $("el-list").before(bar);
   let lastBarSig="";
   function syncLayerBar(){
-    ensureLayers();
+    if(!Array.isArray(state.layers)||!state.layers.length) ensureLayers();
     const sel2=$("active-layer");
     const cur=state.layers.some(L=>L.id===window.__zsActiveLayer)
       ?window.__zsActiveLayer:(sel2.value||state.layers[0].id);
@@ -4174,7 +4170,7 @@ setInterval(()=>{
   });
   /* keep the picker in step after template/restore/undo swaps state;
      layer hide/lock is effective state only, element flags stay their own */
-  setInterval(()=>{ ensureLayers(); syncLayerBar(); },800);
+  setInterval(()=>{ syncLayerBar(); },800);
   /* right-click layer bar: rename/hide/lock/delete layer */
   bar.addEventListener("contextmenu",e=>{
     e.preventDefault(); ensureLayers();
@@ -4362,6 +4358,25 @@ document.addEventListener("pointerdown",e=>{
         body:JSON.stringify({layout:snap()})}).catch(()=>{});
     }
   },4000);
+})();
+
+/* stale drag/menu cleanup: a dropped drag or open menu must never eat clicks */
+(function(){
+  const clearDrag=()=>{ window.__zsDrag=null;
+    document.querySelectorAll(".drop-above,.drop-below,.drop,.dragging").forEach(n=>{
+      n.classList.remove("drop-above","drop-below","drop","dragging");
+      n.removeAttribute("data-drop-label"); }); };
+  document.addEventListener("dragend",clearDrag,true);
+  document.addEventListener("drop",()=>setTimeout(clearDrag,0),true);
+  window.addEventListener("blur",clearDrag);
+  document.addEventListener("pointerdown",e=>{
+    if(!e.target.closest("#ctx-menu,.ctx-menu"))
+      document.querySelectorAll("#ctx-menu,.ctx-menu").forEach(m=>m.remove());
+  },true);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){ clearDrag();
+      document.querySelectorAll("#ctx-menu,.ctx-menu").forEach(m=>m.remove()); }
+  });
 })();
 </script>
 </body>
