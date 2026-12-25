@@ -3918,9 +3918,10 @@ setInterval(()=>{
       chip.className="layer-chip"+(window.__zsActiveLayer===L.id?" active":"");
       chip.style.background=c+"80"; /* 50% intensity */
       chip.style.color="#111";
-      chip.textContent=(L.collapsed?"▸ ":"▾ ")+(L.hidden?"🙈 ":"👁 ")+(L.locked?"🔒 ":"")+L.name+
+      chip.textContent=(L.hidden?"🙈 ":"👁 ")+(L.locked?"🔒 ":"")+L.name+
         " ("+state.elements.filter(e=>e.layerId===L.id).length+")";
-      chip.title="Click: active layer. Drop elements here. Right-click: options";
+      chip.title="Click: active layer. Double-click: expand/collapse. Right-click: options";
+      chip.addEventListener("dblclick",()=>{ L.collapsed=!L.collapsed; renderChips(); applyLayerCollapse(); });
       chip.addEventListener("click",()=>{
         window.__zsActiveLayer=L.id;
         const sel2=$("active-layer"); if(sel2) sel2.value=L.id;
@@ -3935,12 +3936,6 @@ setInterval(()=>{
         if(el){ el.layerId=L.id; commit(true); renderElList(); drawPreview(); renderChips();
           toast("Moved to "+L.name); }
       });
-      const col=document.createElement("button");
-      col.type="button"; col.textContent=L.collapsed?"▸":"▾"; col.title=L.collapsed?"Expand layer":"Collapse layer"; col.style.cssText="background:none;border:none;font-size:16px;cursor:pointer;padding:2px 6px";
-      col.style.marginLeft="auto";
-      col.addEventListener("click",e=>{ e.stopPropagation();
-        L.collapsed=!L.collapsed; renderChips(); applyLayerCollapse(); });
-      chip.appendChild(col);
       const opts=document.createElement("button");
       opts.type="button"; opts.className="layer-opts"; opts.textContent="⋮ Options";
       
