@@ -79,7 +79,8 @@ function loginPage(error,qrToken) {
   <button type="submit">Unlock</button>
   <div id="qrbox" style="margin-top:18px"></div>
   <script>
-  (async()=>{
+  document.getElementById('qrbox').innerHTML='<button type="button" id="showqr">Show QR login</button>';
+    document.getElementById('showqr').onclick=async()=>{
     const r=await fetch("/__qr",{method:"POST"}); const d=await r.json();
     const url=location.origin+"/__approve?t="+d.token;
     document.getElementById("qrbox").innerHTML=
