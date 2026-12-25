@@ -4085,6 +4085,12 @@ document.addEventListener("pointermove",ev=>{
       {clientX:ev.clientX,clientY:ev.clientY,buttons:ev.buttons,bubbles:true}));
   }
 },true);
+document.addEventListener("pointerdown",e=>{
+  const m=e.target.closest&&e.target.closest(".module");
+  if(m&&document.body.classList.contains("free-workspace")){
+    window._zTop=(window._zTop||20)+1; m.style.zIndex=window._zTop;
+  }
+},true);
 </script>
 </body>
 </html>
