@@ -4093,6 +4093,8 @@ document.addEventListener("pointermove",ev=>{
     else if(ev.clientY>innerHeight-m) window.scrollBy(0,18);
     if(ev.clientX<m) window.scrollBy(-18,0);
     else if(ev.clientX>innerWidth-m) window.scrollBy(18,0);
+    if(ev.isTrusted) document.dispatchEvent(new PointerEvent("pointermove",
+      {clientX:ev.clientX,clientY:ev.clientY,buttons:ev.buttons,bubbles:true}));
   }
 },true);
 </script>
