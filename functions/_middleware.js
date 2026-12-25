@@ -90,7 +90,7 @@ function loginPage(error,qrToken) {
       const s=await fetch("/__qr/status?t="+d.token);
       if(s.ok){ clearInterval(iv); location.href="/"; }
     },2000);
-  })();
+  };
   </script>
   <div class="err">${error ? "Wrong PIN, try again." : ""}</div>
 </form></body></html>`, {
