@@ -2068,7 +2068,12 @@ function renderElList(){
        double-click would stop the dblclick (collapse) from ever firing */
     const activate=()=>{ window.__zsActiveLayer=L.id;
       layerRows.forEach(r=>r.className="layer-row"+(r.dataset.layerId===L.id?" active":""));
-      const pk=$("active-layer"); if(pk) pk.value=L.id; };
+      const pk=$("active-layer"); if(pk) pk.value=L.id;
+      const ids=members.map(e=>e.id);
+      setSelection(ids,ids[ids.length-1]);
+      document.querySelectorAll(".el-item[data-el-id]").forEach(it=>
+        it.classList.toggle("selected",ids.includes(it.dataset.elId)));
+      syncProps(); drawPreview(); };
     row.addEventListener("click",activate);
     row.addEventListener("keydown",ev=>{
       if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); activate(); }
