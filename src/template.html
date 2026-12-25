@@ -2248,7 +2248,7 @@ function formatField(kind,v){
 }
 $("p-text").addEventListener("input",e=>{ const el=sel(); if(el&&(el.type==="text"||el.type==="barcode"||el.type==="qr"||el.type==="rfid")){ el.text=el.fieldFormat?formatField(el.fieldFormat,e.target.value):e.target.value; if(el.fieldFormat) e.target.value=el.text; changed(); renderElList(); } });
 $("p-barformat").addEventListener("change",e=>{ const el=sel(); if(el&&el.type==="barcode"){ el.format=e.target.value; changed(); } });
-$("p-font").addEventListener("change",e=>{ const el=sel(); if(el){ el.font=e.target.value; changed(); } });
+$("p-font").addEventListener("change",e=>{ const els=selEls().filter(x=>x.type==="text"); const list=els.length?els:state.elements.filter(x=>x.type==="text"); list.forEach(el=>el.font=e.target.value); changed(); });
 function setSize(v){ const el=sel(); if(!el) return; el.size=clamp(Number(v)||12,5,200);
   $("p-size").value=el.size; $("p-size-range").value=clamp(el.size,6,96); changed(); }
 $("p-size").addEventListener("input",e=>setSize(e.target.value));
