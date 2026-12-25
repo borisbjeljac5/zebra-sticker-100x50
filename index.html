@@ -3563,10 +3563,10 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     const group=selected.size?[...selected]:[mod];
     if(e.target.closest("button:not(.drag-handle)")) return;
     e.preventDefault(); e.stopPropagation();
-    const startX=e.clientX,startY=e.clientY;
+    const startX=e.clientX,startY=e.clientY,startSX=scrollX,startSY=scrollY;
     const orig=group.map(m=>({m,x:m.offsetLeft,y:m.offsetTop}));
     const move=ev=>{
-      const dx=ev.clientX-startX, dy=ev.clientY-startY;
+      const dx=ev.clientX-startX+(scrollX-startSX), dy=ev.clientY-startY+(scrollY-startSY);
       for(const o of orig){
         let x=Math.max(0,o.x+dx), y=Math.max(0,o.y+dy);
         if(snap){ x=Math.round(x/20)*20; y=Math.round(y/20)*20; }
@@ -3601,10 +3601,10 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
         if(!document.body.classList.contains("free-workspace")) return;
         e.preventDefault(); e.stopPropagation();
         const snap=window.__zsGridSnap?window.__zsGridSnap():true;
-        const sx=e.clientX, sy=e.clientY;
+        const sx=e.clientX, sy=e.clientY, ssx=scrollX, ssy=scrollY;
         const ox=mod.offsetLeft, oy=mod.offsetTop, ow=mod.offsetWidth, oh=mod.offsetHeight;
         const move=ev=>{
-          const dx=ev.clientX-sx, dy=ev.clientY-sy;
+          const dx=ev.clientX-sx+(scrollX-ssx), dy=ev.clientY-sy+(scrollY-ssy);
           let x=ox,y=oy,w=ow,hgt=oh;
           if(d.includes("e")) w=ow+dx;
           if(d.includes("s")) hgt=oh+dy;
