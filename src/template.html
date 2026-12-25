@@ -325,7 +325,8 @@ body.free-workspace .stage-panel{position:relative;z-index:1}
 .block-handle{display:none;position:absolute;width:12px;height:12px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);z-index:60;cursor:pointer;padding:0}
 body.free-workspace .module{position:absolute}
 body.free-workspace .block-handle{display:block}
-body.free-workspace .module{overflow:visible}
+body.free-workspace .module{overflow:visible;display:flex;flex-direction:column}
+body.free-workspace .module-body{overflow:auto;flex:1;min-height:0}
 .block-handle[data-dir="n"],.block-handle[data-dir="s"]{cursor:ns-resize;left:calc(50% - 6px)}
 .block-handle[data-dir="e"],.block-handle[data-dir="w"]{cursor:ew-resize;top:calc(50% - 6px)}
 .block-handle[data-dir="n"]{top:-6px}.block-handle[data-dir="s"]{bottom:-6px}
