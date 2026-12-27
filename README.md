@@ -118,7 +118,13 @@ admin PIN can view counts and recent logins at `/__admin` and clear the log
 there. Other users get 403 on that page. Only the admin PIN can change the
 section layout: other users get Boris's synced layout in static (green,
 locked) mode with no drag/resize handles, and the layout sync endpoint
-rejects their writes with 403. The portable file / desktop app (no server)
+rejects their writes with 403. Regular users can change their own PIN
+(Change PIN button in the header, `/__pin/change`): 4–8 digits, not the
+admin PIN or another user's PIN; the new PIN is stored only as a salted
+SHA-256 hash in KV (`pin-overrides-v1`) and overrides `SITE_PINS` at login.
+The admin PIN cannot be changed in the app, and `/__admin` has a per-user
+Reset PIN button that clears the override back to the `SITE_PINS` PIN. The
+portable file / desktop app (no server)
 keeps full layout editing.
 
 ## Repository layout

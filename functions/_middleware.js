@@ -7,6 +7,11 @@
    Admin-only log page: /__admin. GET /__me returns {user, role} for the
    client; only the admin role may change the section layout, so
    PUT /api/layout is admin-only (users still GET Boris's layout).
+   Regular users may change their own PIN at /__pin/change; the new PIN is
+   stored only as a salted SHA-256 hash in KV key pin-overrides-v1 and
+   overrides SITE_PINS at login. Admin resets a user on /__admin, which
+   clears the override back to the SITE_PINS PIN. The admin PIN itself is
+   Cloudflare-only and cannot be changed in the app.
    2FA and QR login stay disabled. */
 
 const COOKIE = "zebra_pin_ok";
@@ -18,6 +23,7 @@ async function sha256Hex(text) {
 
 
 const LOG_KEY = "access-log-v1";
+const OVERRIDE_KEY = "pin-overrides-v1";
 const LOG_CAP = 500;
 const ADMIN_USER = "Boris (admin)";
 
@@ -67,6 +73,65 @@ async function identify(request, env, adminPin, legacyExpected) {
   if (role === "user" && !(user in parseUserPins(env))) return null;
   return { user, role };
 }
+
+async function getPinOverrides(env) {
+  if (!env.TEMPLATES_KV) return {};
+  try {
+    const raw = await env.TEMPLATES_KV.get(OVERRIDE_KEY);
+    if (!raw) return {};
+    const obj = JSON.parse(raw);
+    return (obj && typeof obj === "object" && !Array.isArray(obj)) ? obj : {};
+  } catch (e) { return {}; }
+}
+async function pinMatchesOverride(pin, override) {
+  if (!override || !override.salt || !override.hash) return false;
+  return (await sha256Hex(override.salt + ":" + pin)) === override.hash;
+}
+/* Effective PIN check: a stored override replaces the SITE_PINS PIN. */
+async function userPinOk(env, overrides, name, given) {
+  if (overrides[name]) return pinMatchesOverride(given, overrides[name]);
+  return given === parseUserPins(env)[name];
+}
+function changePinPage(user, message, status) {
+  return new Response(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Zebralab — change PIN</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#132a2e;font-family:system-ui,sans-serif;color:#17202a}
+.card{background:#fff;border-radius:16px;padding:32px 28px;width:min(340px,88vw);
+box-shadow:0 18px 50px rgba(0,0,0,.35)}h1{font-size:18px;margin:0 0 4px}
+p{color:#64707d;font-size:13.5px;margin:0 0 18px}label{display:block;font-size:13px;
+font-weight:600;margin:12px 0 5px}
+input{width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.35em;text-align:center;
+padding:10px 8px 10px 16px;border:1.5px solid #d8dee5;border-radius:10px;outline:none}
+input:focus{border-color:#0f766e}
+button{width:100%;margin-top:18px;padding:12px;border:none;border-radius:10px;
+background:#0f766e;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.msg{font-size:13.5px;font-weight:600;margin-top:14px;min-height:18px;text-align:center}
+.err{color:#b3261e}.ok{color:#0f766e}a{color:#0f766e}</style></head><body>
+<form class="card" method="POST" action="/__pin/change">
+<h1>Change PIN</h1><p>Signed in as ${esc(user)}. New PIN: 4–8 digits.</p>
+<label for="current">Current PIN</label>
+<input id="current" name="current" type="password" inputmode="numeric"
+ autocomplete="current-password" required autofocus>
+<label for="new">New PIN</label>
+<input id="new" name="new" type="password" inputmode="numeric"
+ autocomplete="new-password" required>
+<label for="confirm">New PIN again</label>
+<input id="confirm" name="confirm" type="password" inputmode="numeric"
+ autocomplete="new-password" required>
+<button type="submit">Change PIN</button>
+<div class="msg ${message && message.ok ? "ok" : "err"}">${message ? esc(message.text) : ""}</div>
+<p style="text-align:center;margin-top:10px"><a href="/">Back to zebralab</a></p>
+</form></body></html>`, {
+    status: status || 200,
+    headers: { "content-type": "text/html; charset=utf-8",
+               "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" }
+  });
+}
+
 async function logAccess(env, request, user, role) {
   if (!env.TEMPLATES_KV) return;
   try {
@@ -88,6 +153,8 @@ function esc(text) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 async function adminPage(env) {
+  const overrides = await getPinOverrides(env);
+  const userNames = Object.keys(parseUserPins(env)).sort();
   let log = [];
   if (env.TEMPLATES_KV) {
     const raw = await env.TEMPLATES_KV.get(LOG_KEY);
@@ -102,6 +169,15 @@ async function adminPage(env) {
   const rows = [...log].reverse().slice(0, 200).map(e =>
     `<tr><td>${esc(e.time)}</td><td>${esc(e.user)}</td><td>${esc(e.role || "")}</td><td class="ua">${esc(e.ua || "")}</td></tr>`
   ).join("");
+  const userRows = userNames.map(u => `<tr><td>${esc(u)}</td>` +
+    `<td>${overrides[u] ? "own PIN (changed)" : "SITE_PINS PIN"}</td>` +
+    `<td>${overrides[u]
+      ? `<form method="POST" action="/__admin/reset-pin" style="margin:0"
+          onsubmit="return confirm('Reset ${esc(u)} back to the SITE_PINS PIN?')">
+         <input type="hidden" name="user" value="${esc(u)}">
+         <button type="submit">Reset PIN</button></form>`
+      : ""}</td></tr>`).join("") ||
+    `<tr><td colspan="3">No users in SITE_PINS.</td></tr>`;
   return new Response(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -115,6 +191,8 @@ button{padding:10px 16px;border:none;border-radius:9px;background:#b3261e;color:
 font-weight:700;cursor:pointer}</style></head><body>
 <h1>Zebralab access log</h1>
 <p>${log.length} logged login(s), newest first, capped at ${LOG_CAP}. Times UTC.</p>
+<h2>Users</h2>
+<table><tr><th>User</th><th>PIN</th><th></th></tr>${userRows}</table>
 <h2>Logins per user</h2>
 <table><tr><th>User</th><th>Logins</th></tr>${countRows}</table>
 <h2>Recent logins</h2>
@@ -230,8 +308,11 @@ export async function onRequest(context) {
     let identity = null;
     if (given === pin) identity = { user: ADMIN_USER, role: "admin" };
     else {
-      for (const [name, userPin] of Object.entries(parseUserPins(env))) {
-        if (given === userPin) { identity = { user: name, role: "user" }; break; }
+      const overrides = await getPinOverrides(env);
+      for (const name of Object.keys(parseUserPins(env))) {
+        if (await userPinOk(env, overrides, name, given)) {
+          identity = { user: name, role: "user" }; break;
+        }
       }
     }
     if (identity && await totpOk(env.TOTP_SECRET, form.get("totp"))) {
@@ -262,6 +343,58 @@ export async function onRequest(context) {
 
 
   const identity = await identify(request, env, pin, expected);
+
+  if (url.pathname === "/__pin/change") {
+    if (!identity) return loginPage(false);
+    if (identity.role !== "user")
+      return new Response("The admin PIN is set in Cloudflare only.",
+        { status: 403, headers: { "cache-control": "no-store" } });
+    if (request.method === "GET")
+      return changePinPage(identity.user,
+        url.searchParams.get("done") ? { ok: true, text: "PIN changed." } : null);
+    if (request.method !== "POST")
+      return new Response("Method not allowed.", { status: 405 });
+    const form = await request.formData();
+    const current = String(form.get("current") || "").trim();
+    const nextPin = String(form.get("new") || "").trim();
+    const confirm = String(form.get("confirm") || "").trim();
+    const overrides = await getPinOverrides(env);
+    if (!(await userPinOk(env, overrides, identity.user, current)))
+      return changePinPage(identity.user,
+        { text: "Current PIN is wrong." }, 403);
+    if (!/^\d{4,8}$/.test(nextPin))
+      return changePinPage(identity.user,
+        { text: "New PIN must be 4–8 digits." }, 400);
+    if (nextPin !== confirm)
+      return changePinPage(identity.user,
+        { text: "New PINs do not match." }, 400);
+    if (nextPin === current)
+      return changePinPage(identity.user,
+        { text: "New PIN is the same as the current one." }, 400);
+    let taken = nextPin === pin;
+    if (!taken) {
+      for (const name of Object.keys(parseUserPins(env))) {
+        if (name !== identity.user &&
+            await userPinOk(env, overrides, name, nextPin)) { taken = true; break; }
+      }
+    }
+    if (taken)
+      return changePinPage(identity.user,
+        { text: "That PIN is already in use, choose another." }, 400);
+    if (!env.TEMPLATES_KV)
+      return changePinPage(identity.user,
+        { text: "PIN storage is not available." }, 503);
+    const salt = [...crypto.getRandomValues(new Uint8Array(16))]
+      .map(b => b.toString(16).padStart(2, "0")).join("");
+    overrides[identity.user] = {
+      salt, hash: await sha256Hex(salt + ":" + nextPin),
+      changed: new Date().toISOString()
+    };
+    await env.TEMPLATES_KV.put(OVERRIDE_KEY, JSON.stringify(overrides));
+    return new Response(null, {
+      status: 303, headers: { location: "/__pin/change?done=1" }
+    });
+  }
   if (url.pathname === "/__me") {
     if (request.method !== "GET")
       return jsonResponse({ error: "method not allowed" }, 405);
@@ -273,13 +406,26 @@ export async function onRequest(context) {
     if (identity.role !== "admin")
       return jsonResponse({ error: "admin only: layout is read-only for users" }, 403);
   }
-  if (url.pathname === "/__admin" || url.pathname === "/__admin/clear") {
+  if (url.pathname === "/__admin" || url.pathname === "/__admin/clear" ||
+      url.pathname === "/__admin/reset-pin") {
     if (!identity) return loginPage(false);
     if (identity.role !== "admin")
       return new Response("Admin only.", { status: 403,
         headers: { "cache-control": "no-store" } });
     if (url.pathname === "/__admin/clear" && request.method === "POST") {
       if (env.TEMPLATES_KV) await env.TEMPLATES_KV.delete(LOG_KEY);
+      return new Response(null, { status: 303, headers: { location: "/__admin" } });
+    }
+    if (url.pathname === "/__admin/reset-pin" && request.method === "POST") {
+      const form = await request.formData();
+      const target = String(form.get("user") || "");
+      if (env.TEMPLATES_KV && target) {
+        const overrides = await getPinOverrides(env);
+        if (overrides[target]) {
+          delete overrides[target];
+          await env.TEMPLATES_KV.put(OVERRIDE_KEY, JSON.stringify(overrides));
+        }
+      }
       return new Response(null, { status: 303, headers: { location: "/__admin" } });
     }
     if (url.pathname === "/__admin") return adminPage(env);
