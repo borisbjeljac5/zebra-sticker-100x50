@@ -466,7 +466,8 @@ export async function onRequest(context) {
     if (!identity) return jsonResponse({ error: "not logged in" }, 401);
     return jsonResponse({ user: identity.user, role: identity.role });
   }
-  if (url.pathname === "/api/layout" && request.method === "PUT") {
+  if (url.pathname === "/api/layout" &&
+      (request.method === "PUT" || request.method === "POST")) {
     if (!identity) return jsonResponse({ error: "not logged in" }, 401);
     if (identity.role !== "admin")
       return jsonResponse({ error: "admin only: layout is read-only for users" }, 403);

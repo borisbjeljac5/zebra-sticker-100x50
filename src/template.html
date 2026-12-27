@@ -383,12 +383,28 @@ main{position:relative}
 #ctx-menu button:hover{background:var(--accent-soft)}
 /* non-admin users: Boris's layout, static/green, no layout editing */
 body.layout-locked #free-workspace,body.layout-locked #grid-snap-btn,
-body.layout-locked #reset-layout,body.layout-locked .block-handle,
+body.layout-locked #reset-layout,body.layout-locked #layout-history-btn,body.layout-locked .block-handle,
 body.layout-locked .group-pick,body.layout-locked .ungroup-btn,
 body.layout-locked [data-t="layoutHint"]{display:none !important}
 body.layout-locked .drag-handle{display:none !important}
 body.layout-locked .module-head,
 body.layout-locked .stage-panel .stage-head{cursor:default}
+/* Layers pop-out: separate floating window holding the real Layers section */
+.layers-float{position:fixed;z-index:300;width:380px;height:560px;min-width:260px;min-height:220px;
+  max-width:96vw;max-height:94vh;resize:both;overflow:hidden;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.layers-float[hidden]{display:none !important}
+.layers-float-head{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:move;touch-action:none;
+  background:var(--header);color:#fff;font-weight:800;font-size:13px;user-select:none;flex:none}
+.layers-float-head .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layers-float-head button{border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;
+  border-radius:7px;width:26px;height:26px;line-height:1;padding:0;cursor:pointer;flex:none}
+.layers-float-body{flex:1;min-height:0;display:flex}
+.layers-float-body>.module{position:static !important;flex:1;min-width:0;min-height:0;width:auto !important;
+  height:auto !important;display:flex;flex-direction:column;overflow:visible;border:none;border-radius:0}
+.layers-float-body>.module .module-body{overflow:auto;flex:1;min-height:0}
+.layers-float .block-handle,.layers-float .drag-handle,.layers-float .group-pick{display:none !important}
+.layers-home-placeholder{display:none}
 </style>
 </head>
 <body>
@@ -438,6 +454,7 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
   <button class="btn small" id="outlines-btn" type="button" title="Show or hide element outlines (never prints)">▭ Outlines: on</button>
   <button class="btn small" id="help-btn" type="button" title="Printing on the ZD220 — setup and tips">💡?</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
+  <button class="btn small" id="layout-history-btn" type="button" title="Restore an earlier section layout (admin only)">↩ Layout history</button>
 </div>
 
 <main>
@@ -460,7 +477,7 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
           </div>
     </section>
     <section class="panel module" id="mod-elements" data-module>
-      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="elements">Elements</h2><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
+      <div class="module-head"><button type="button" class="drag-handle" title="Drag to move">⠿</button><h2 data-t="elements">Elements</h2><button type="button" class="mini-btn" id="layers-pop-btn" title="Open Layers in a separate window">⧉</button><button type="button" class="mini-btn group-pick" title="Group with another block">⊞</button><button type="button" class="mini-btn collapse-btn" title="Collapse">▾</button></div>
       <div class="module-body">
 <div class="el-list" id="el-list"></div>
     <div class="add-grid" style="margin-top:8px">
@@ -3250,8 +3267,9 @@ function serializeLayout(){
   const zones={};
   for(const zid of LAYOUT_ZONES){
     zones[zid]=[...$(zid).children].map(item=>{
+      if(item.classList.contains("layers-home-placeholder")) return "mod-elements";
       if(item.classList.contains("module-group")){
-        return {group:[...item.querySelectorAll(":scope > .group-body > .module")].map(m=>m.id),
+        return {group:[...item.querySelectorAll(":scope > .group-body > .module, :scope > .group-body > .layers-home-placeholder")].map(m=>m.classList.contains("layers-home-placeholder")?"mod-elements":m.id),
                 name:item.querySelector(".group-name").value,
                 collapsed:item.classList.contains("collapsed")};
       }
@@ -3285,6 +3303,7 @@ function saveLayout(){
   try{ localStorage.setItem("zs_layout_v3",JSON.stringify(serializeLayout())); }catch(e){}
 }
 function applyLayout(layout){
+  if(window.__zsLayersDock) window.__zsLayersDock();
   /* detach every block, dissolving groups, then rebuild the arrangement */
   const modules={};
   document.querySelectorAll(".module[data-module]").forEach(m=>{ modules[m.id]=m; });
@@ -3525,6 +3544,7 @@ function setGroupPick(mod){
     if(!window.__zsCanEditLayout()) return;
     if(!confirm("Reset layout?\n\nThis resets the position and size of all UI sections to the original arrangement. Your templates and labels are not affected.")) return;
     if(window.__zsRibbonDetach) window.__zsRibbonDetach();
+    if(window.__zsLayersDock) window.__zsLayersDock();
     setGroupPick(null);
     document.body.classList.remove("free-workspace");
     document.querySelector("main").style.minHeight="";
@@ -3705,7 +3725,8 @@ tplSyncLoad();
   function saveAll(){
     const pos=savedPos();
     document.querySelectorAll(".module").forEach(mod=>{
-      if(mod.id&&mod.style.left) pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop};
+      if(mod.id&&mod.style.left&&!mod.classList.contains("popped-out"))
+        pos[mod.id]={x:mod.offsetLeft,y:mod.offsetTop,z:parseInt(mod.style.zIndex,10)||0};
     });
     try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(e){}
     fitMain();
@@ -3714,24 +3735,27 @@ tplSyncLoad();
   function applySaved(){
     const pos=savedPos();
     let any=false;
-    document.querySelectorAll(".module").forEach(mod=>{
-      const p=mod.id&&pos[mod.id];
-      if(!p) return;
-      any=true;
-      mod.style.position="absolute";
-      mod.style.left=(snapOn()?snap20(p.x):p.x)+"px";
-      mod.style.top=(snapOn()?snap20(p.y):p.y)+"px";
-      mod.style.zIndex=++zTop;
-    });
+    /* restore stacking order: lowest saved z first */
+    [...document.querySelectorAll(".module")]
+      .filter(mod=>mod.id&&pos[mod.id]&&!mod.classList.contains("popped-out"))
+      .sort((a,b)=>(pos[a.id].z||0)-(pos[b.id].z||0))
+      .forEach(mod=>{
+        const p=pos[mod.id];
+        any=true;
+        mod.style.position="absolute";
+        mod.style.left=(snapOn()?snap20(p.x):p.x)+"px";
+        mod.style.top=(snapOn()?snap20(p.y):p.y)+"px";
+        mod.style.zIndex=++zTop;
+      });
     if(any) fitMain();
     return any;
   }
   function enable(){
     if(!window.__zsCanEditLayout()) return;
-    const already=[...document.querySelectorAll(".module")].some(mod=>mod.style.left);
+    const already=[...document.querySelectorAll(".module")].some(mod=>mod.style.left&&!mod.classList.contains("popped-out"));
     if(!already&&!applySaved()){
       const mainRect=main.getBoundingClientRect();
-      const captured=[...document.querySelectorAll(".module")].map(mod=>{
+      const captured=[...document.querySelectorAll(".module")].filter(mod=>!mod.classList.contains("popped-out")).map(mod=>{
         const r=mod.getBoundingClientRect();
         return {mod,x:r.left-mainRect.left,y:r.top-mainRect.top,w:r.width};
       });
@@ -3747,7 +3771,7 @@ tplSyncLoad();
     }else{
       document.body.classList.add("free-workspace");
       if(snapOn()) document.querySelectorAll(".module").forEach(mod=>{
-        if(mod.style.left){
+        if(mod.style.left&&!mod.classList.contains("popped-out")){
           mod.style.left=snap20(mod.offsetLeft)+"px";
           mod.style.top=snap20(mod.offsetTop)+"px";
         }
@@ -3758,6 +3782,7 @@ tplSyncLoad();
   }
   function disable(){
     if(!window.__zsCanEditLayout()) return;
+    window.__zsAdminChoseStatic=true; /* deliberate green: never auto re-enable this session */
     saveAll();
     document.body.classList.remove("free-workspace");
     document.querySelectorAll(".module").forEach(mod=>{
@@ -3769,12 +3794,17 @@ tplSyncLoad();
   }
   $("free-workspace").addEventListener("click",()=>{
     if(window.__zsRibbonDetach) window.__zsRibbonDetach();
-    document.body.classList.contains("free-workspace")?disable():enable();
+    if(document.body.classList.contains("free-workspace")) disable();
+    else{ window.__zsAdminChoseStatic=false; enable(); }
   });
   try{
+    let started=false;
     const start=()=>{
-      if(localStorage.getItem("zs_free")==="0") setTimeout(()=>{ applySaved(); },50);
-      else setTimeout(enable,50);
+      if(started) return; started=true;
+      /* Admin (Boris) always lands in free/moveable mode on login, even if
+         a previous session ended green/static; only a green toggle made
+         during this session keeps sections static. */
+      setTimeout(()=>{ if(!window.__zsAdminChoseStatic) enable(); },50);
     };
     if(window.__zsCanEditLayout()) start();
     else{
@@ -3995,6 +4025,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     const head=e.target.closest(".module-head");
     if(!head) return;
     const mod=head.closest(".module"); if(!mod) return;
+    if(mod.classList.contains("popped-out")) return; /* floating Layers window drags by its own title */
     if(e.ctrlKey||e.metaKey||e.shiftKey){
       e.preventDefault(); e.stopPropagation();
       if(selected.has(mod)){ selected.delete(mod); mod.classList.remove("block-selected"); }
@@ -4006,6 +4037,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
     }
     const group=selected.size?[...selected]:[mod];
     if(e.target.closest("button:not(.drag-handle)")) return;
+    group.forEach(m=>window.__zsBringSectionToFront&&window.__zsBringSectionToFront(m));
     e.preventDefault(); e.stopPropagation();
     const startX=e.clientX,startY=e.clientY,startSX=scrollX,startSY=scrollY;
     const orig=group.map(m=>({m,x:m.offsetLeft,y:m.offsetTop}));
@@ -4023,7 +4055,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       document.removeEventListener("pointermove",move);
       document.removeEventListener("pointerup",up);
       let pos={}; try{ pos=JSON.parse(localStorage.getItem("zs_free_pos")||"{}"); }catch(err){}
-      for(const o of orig) if(o.m.id) pos[o.m.id]={x:o.m.offsetLeft,y:o.m.offsetTop};
+      for(const o of orig) if(o.m.id) pos[o.m.id]={x:o.m.offsetLeft,y:o.m.offsetTop,z:parseInt(o.m.style.zIndex,10)||0};
       try{ localStorage.setItem("zs_free_pos",JSON.stringify(pos)); }catch(err){}
       if(window.__zsFitMain) window.__zsFitMain();
     };
@@ -4044,6 +4076,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       h.addEventListener("pointerdown",e=>{
         if(!window.__zsCanEditLayout()) return;
         if(!document.body.classList.contains("free-workspace")) return;
+        if(window.__zsBringSectionToFront) window.__zsBringSectionToFront(mod);
         e.preventDefault(); e.stopPropagation();
         const snap=window.__zsGridSnap?window.__zsGridSnap():true;
         const sx=e.clientX, sy=e.clientY, ssx=scrollX, ssy=scrollY;
@@ -4473,12 +4506,153 @@ document.addEventListener("pointermove",ev=>{
       {clientX:ev.clientX,clientY:ev.clientY,buttons:ev.buttons,bubbles:true}));
   }
 },true);
-document.addEventListener("pointerdown",e=>{
-  const m=e.target.closest&&e.target.closest(".module");
-  if(m&&document.body.classList.contains("free-workspace")){
-    window._zTop=(window._zTop||100)+1; m.style.zIndex=window._zTop;
+/* Clicking or moving a section raises it above every other section.
+   Admin only (regular users are layout-locked); the order persists in
+   zs_free_pos z, which already rides the global layout sync. */
+window.__zsBringSectionToFront=function(mod){
+  if(!mod||mod.classList.contains("popped-out")) return;
+  const mods=[...document.querySelectorAll("main .module")];
+  let max=0;
+  mods.forEach(m=>{ max=Math.max(max,parseInt(m.style.zIndex,10)||0); });
+  if(max>5000){ /* renormalise before numbers grow without bound */
+    mods.sort((a,b)=>(parseInt(a.style.zIndex,10)||0)-(parseInt(b.style.zIndex,10)||0))
+        .forEach((m,i)=>{ m.style.zIndex=10+i; });
+    max=10+mods.length;
   }
+  if((parseInt(mod.style.zIndex,10)||0)>=max&&max>0) return; /* already front */
+  mod.style.zIndex=max+1;
+  if(window.__zsSaveBlockPos) window.__zsSaveBlockPos();
+};
+document.addEventListener("pointerdown",e=>{
+  if(!window.__zsCanEditLayout()) return;
+  const m=e.target.closest&&e.target.closest(".module");
+  if(m&&document.body.classList.contains("free-workspace"))
+    window.__zsBringSectionToFront(m);
 },true);
+
+/* ---- layout history restore (admin only, snapshots on the server) ---- */
+(function(){
+  const btn=$("layout-history-btn"); if(!btn) return;
+  const fmt=ts=>{ const d=new Date(ts), pad=n=>String(n).padStart(2,"0");
+    return pad(d.getDate())+". "+pad(d.getMonth()+1)+". "+d.getFullYear()+
+      " "+pad(d.getHours())+":"+pad(d.getMinutes()); };
+  btn.addEventListener("click",async()=>{
+    if(!window.__zsCanEditLayout()) return;
+    let hist=[];
+    try{
+      const r=await fetch("/api/layout?history=1");
+      if(r.ok) hist=(await r.json()).history||[];
+    }catch(e){}
+    if(!hist.length){ toast("No layout history yet. Snapshots are kept from now on."); return; }
+    const list=hist.map((h,i)=>(i+1)+". "+fmt(h.ts)).join("\n");
+    const pick=prompt("Restore section layout from:\n\n"+list+
+      "\n\nType the number (the current layout is snapshotted first):","1");
+    if(pick===null) return;
+    const entry=hist[parseInt(pick,10)-1];
+    if(!entry){ toast("No such snapshot"); return; }
+    try{
+      const r=await fetch("/api/layout",{method:"POST",
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify({restore:entry.ts})});
+      const d=await r.json();
+      const lay=d&&d.restored&&d.restored.layout;
+      if(!r.ok||!lay) throw new Error("restore failed");
+      for(const k of ["zs_free_pos","zs_module_sizes","zs_free","zs_layout","zs_grid_snap"]){
+        if(lay[k]==null) localStorage.removeItem(k);
+        else localStorage.setItem(k,lay[k]);
+      }
+      sessionStorage.setItem("zs_layout_synced","1");
+      location.reload();
+    }catch(e){ toast("Layout restore failed"); }
+  });
+})();
+
+/* ---- Layers as a separate floating window ----
+   The real #mod-elements node moves into the window and back (listeners
+   and content stay live, no copy). Anyone may pop it out and drag the
+   window; it never touches the saved/synced section layout. */
+(function(){
+  const mod=$("mod-elements"); if(!mod) return;
+  const win=document.createElement("div");
+  win.className="layers-float"; win.hidden=true; win.setAttribute("role","dialog");
+  win.setAttribute("aria-label","Layers window");
+  win.innerHTML='<div class="layers-float-head"><span class="t">▭ Layers</span>'+
+    '<button type="button" class="layers-float-close" title="Return Layers to its section">✕</button></div>'+
+    '<div class="layers-float-body"></div>';
+  document.body.appendChild(win);
+  const body=win.querySelector(".layers-float-body");
+  const placeholder=document.createElement("div");
+  placeholder.className="layers-home-placeholder";
+  let savedStyle=null, popped=false;
+  function remember(){
+    try{ sessionStorage.setItem("zs_layers_float",JSON.stringify(
+      {popped:popped,x:win.offsetLeft,y:win.offsetTop,w:win.offsetWidth,h:win.offsetHeight})); }catch(e){}
+  }
+  function pop(){
+    if(popped) return;
+    savedStyle={position:mod.style.position,left:mod.style.left,top:mod.style.top,
+      width:mod.style.width,height:mod.style.height,zIndex:mod.style.zIndex};
+    mod.before(placeholder);
+    mod.classList.add("popped-out");
+    mod.style.position=mod.style.left=mod.style.top=mod.style.width=mod.style.height=mod.style.zIndex="";
+    body.appendChild(mod);
+    win.hidden=false; popped=true;
+    const btn=$("layers-pop-btn"); if(btn) btn.title="Layers is open in its own window";
+    remember();
+  }
+  function dock(){
+    if(!popped) return;
+    popped=false; win.hidden=true;
+    mod.classList.remove("popped-out");
+    if(savedStyle) Object.assign(mod.style,savedStyle);
+    if(placeholder.parentNode) placeholder.replaceWith(mod);
+    else document.querySelector("main").appendChild(mod);
+    const btn=$("layers-pop-btn"); if(btn) btn.title="Open Layers in a separate window";
+    remember();
+    if(window.__zsFitMain) window.__zsFitMain();
+  }
+  window.__zsLayersDock=dock;
+  const popBtn=$("layers-pop-btn");
+  if(popBtn) popBtn.addEventListener("click",pop);
+  win.querySelector(".layers-float-close").addEventListener("click",dock);
+  /* collapse button inside the float (main delegation cannot see it) */
+  win.addEventListener("click",e=>{
+    const cb=e.target.closest(".collapse-btn");
+    if(cb&&cb.closest(".module")===mod){
+      mod.classList.toggle("collapsed");
+      cb.textContent=mod.classList.contains("collapsed")?"▸":"▾";
+    }
+  });
+  /* drag the window by its title bar, anyone, clamped to the viewport */
+  win.querySelector(".layers-float-head").addEventListener("pointerdown",e=>{
+    if(e.target.closest("button")) return;
+    e.preventDefault();
+    win.style.zIndex=300;
+    const sx=e.clientX,sy=e.clientY,ox=win.offsetLeft,oy=win.offsetTop;
+    const move=ev=>{
+      win.style.left=clamp(ox+ev.clientX-sx,0,Math.max(0,innerWidth-80))+"px";
+      win.style.top=clamp(oy+ev.clientY-sy,0,Math.max(0,innerHeight-40))+"px";
+    };
+    const up=()=>{ document.removeEventListener("pointermove",move);
+      document.removeEventListener("pointerup",up); remember(); };
+    document.addEventListener("pointermove",move);
+    document.addEventListener("pointerup",up);
+  });
+  new ResizeObserver(()=>{ if(popped) remember(); }).observe(win);
+  /* restore within this tab session only (layout sync reload keeps it) */
+  try{
+    const st=JSON.parse(sessionStorage.getItem("zs_layers_float")||"null");
+    if(st&&st.popped){
+      if(st.w) win.style.width=st.w+"px";
+      if(st.h) win.style.height=st.h+"px";
+      win.style.left=clamp(st.x||40,0,Math.max(0,innerWidth-80))+"px";
+      win.style.top=clamp(st.y||80,0,Math.max(0,innerHeight-40))+"px";
+      setTimeout(pop,60);
+    }else{
+      win.style.left=Math.max(20,innerWidth-420)+"px"; win.style.top="90px";
+    }
+  }catch(e){ win.style.left="40px"; win.style.top="90px"; }
+})();
 (function(){
   const keys=["zs_free_pos","zs_module_sizes","zs_free","zs_layout","zs_grid_snap"];
   const snap=()=>{const o={};keys.forEach(k=>o[k]=localStorage.getItem(k));return o;};
