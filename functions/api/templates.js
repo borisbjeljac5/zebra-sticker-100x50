@@ -44,6 +44,9 @@ function adminOnlyIds(store) {
   if (store.renamed && typeof store.renamed === "object")
     for (const [id, name] of Object.entries(store.renamed))
       if (isAdminOnlyName(name)) ids.add(id);
+  if (store.overrides && typeof store.overrides === "object")
+    for (const [id, ov] of Object.entries(store.overrides))
+      if (ov && isAdminOnlyName(ov.name)) ids.add(id);
   return ids;
 }
 
@@ -65,6 +68,14 @@ function stripAdminOnly(store) {
   for (const key of ["deleted", "order"])
     if (Array.isArray(store[key]))
       out[key] = store[key].filter(id => !ids.has(id));
+  /* Overrides replace built-in/gLabels content; admin-only ones
+     (hidden template or *.Password name) never reach a user. */
+  if (store.overrides && typeof store.overrides === "object") {
+    out.overrides = {};
+    for (const [id, ov] of Object.entries(store.overrides))
+      if (!ids.has(id) && !(ov && isAdminOnlyName(ov.name)))
+        out.overrides[id] = ov;
+  }
   return out;
 }
 
@@ -108,6 +119,18 @@ function mergeUserPut(incoming, existing) {
   }
   if (Array.isArray(existing.hidden))
     out.hidden = existing.hidden.filter(id => typeof id === "string");
+  /* Preserve admin-only overrides; drop user attempts to touch them.
+     Ordinary overrides in the user payload (e.g. overwriting Sprejem)
+     are kept, so the updated template syncs to everyone. */
+  if (out.overrides && typeof out.overrides === "object")
+    for (const id of Object.keys(out.overrides))
+      if (ids.has(id)) delete out.overrides[id];
+  if (existing.overrides && typeof existing.overrides === "object") {
+    out.overrides = Object.assign({}, out.overrides);
+    for (const [id, ov] of Object.entries(existing.overrides))
+      if (ids.has(id) || (ov && isAdminOnlyName(ov.name)))
+        out.overrides[id] = ov;
+  }
   return out;
 }
 

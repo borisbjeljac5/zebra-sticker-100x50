@@ -1283,9 +1283,9 @@ function glabelBuild(t){
 /* ---- template manager: user templates, rename/delete/duplicate/reorder,
    persisted locally and exportable/importable as one JSON file ---- */
 function tplStore(){
-  try{ return Object.assign({user:[],renamed:{},deleted:[],order:[],listView:false,hidden:[]},
+  try{ return Object.assign({user:[],renamed:{},deleted:[],order:[],listView:false,hidden:[],overrides:{}},
     JSON.parse(localStorage.getItem("zs_templates")||"{}")); }
-  catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false,hidden:[]}; }
+  catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false,hidden:[],overrides:{}}; }
 }
 /* Admin-only templates: name ending ".Password" (case-insensitive) is
    visible only to the admin. The server enforces this too; here the
@@ -1303,6 +1303,9 @@ function tplStripAdminOnly(store){
   if(store.renamed&&typeof store.renamed==="object")
     for(const [id,name] of Object.entries(store.renamed))
       if(tplAdminOnlyName(name)) ids.add(id);
+  if(store.overrides&&typeof store.overrides==="object")
+    for(const [id,ov] of Object.entries(store.overrides))
+      if(ov&&tplAdminOnlyName(ov.name)) ids.add(id);
   const out=Object.assign({},store);
   if(Array.isArray(store.user))
     out.user=store.user.filter(u=>!(u&&(u.hidden||ids.has(u.id)||tplAdminOnlyName(u.name))));
@@ -1314,6 +1317,11 @@ function tplStripAdminOnly(store){
   }
   for(const key of ["deleted","order"])
     if(Array.isArray(store[key])) out[key]=store[key].filter(id=>!ids.has(id));
+  if(store.overrides&&typeof store.overrides==="object"){
+    out.overrides={};
+    for(const [id,ov] of Object.entries(store.overrides))
+      if(!ids.has(id)&&!(ov&&tplAdminOnlyName(ov.name))) out.overrides[id]=ov;
+  }
   return out;
 }
 function tplPurgeAdminOnlyLocal(){
@@ -1369,10 +1377,12 @@ async function tplSyncLoad(){
 function allTemplates(){
   const store=tplStore();
   const items=[];
+  const ovBuild=(id,build)=>{ const ov=store.overrides&&store.overrides[id];
+    return ov&&ov.design?()=>JSON.parse(JSON.stringify(ov.design)):build; };
   for(const [key,bars,build] of TEMPLATES)
-    items.push({id:"b:"+key,section:"main",name:store.renamed["b:"+key]||t(key),bars:bars,build:build});
+    items.push({id:"b:"+key,section:"main",name:store.renamed["b:"+key]||t(key),bars:bars,build:ovBuild("b:"+key,build)});
   for(const g of GLABEL_TEMPLATES)
-    items.push({id:"g:"+g.name,section:"my",name:store.renamed["g:"+g.name]||g.name,bars:g.bars,build:glabelBuild(g)});
+    items.push({id:"g:"+g.name,section:"my",name:store.renamed["g:"+g.name]||g.name,bars:g.bars,build:ovBuild("g:"+g.name,glabelBuild(g))});
   for(const u of store.user)
     items.push({id:u.id,section:"main",name:u.name,bars:u.bars||[[4,3,80,10],[4,17,60,5]],
       hidden:!!u.hidden,
@@ -1389,10 +1399,12 @@ function hiddenTemplates(){
   const store=tplStore();
   const hiddenIds=new Set(Array.isArray(store.hidden)?store.hidden:[]);
   const items=[];
+  const ovBuild=(id,build)=>{ const ov=store.overrides&&store.overrides[id];
+    return ov&&ov.design?()=>JSON.parse(JSON.stringify(ov.design)):build; };
   for(const [key,bars,build] of TEMPLATES)
-    items.push({id:"b:"+key,name:store.renamed["b:"+key]||t(key),build:build});
+    items.push({id:"b:"+key,name:store.renamed["b:"+key]||t(key),build:ovBuild("b:"+key,build)});
   for(const g of GLABEL_TEMPLATES)
-    items.push({id:"g:"+g.name,name:store.renamed["g:"+g.name]||g.name,build:glabelBuild(g)});
+    items.push({id:"g:"+g.name,name:store.renamed["g:"+g.name]||g.name,build:ovBuild("g:"+g.name,glabelBuild(g))});
   for(const u of store.user)
     items.push({id:u.id,name:u.name,hidden:!!u.hidden,
       build:()=>JSON.parse(JSON.stringify(u.design))});
@@ -1476,20 +1488,81 @@ function currentDesign(){
           groups:JSON.parse(JSON.stringify(state.groups||{})),
           elements:JSON.parse(JSON.stringify(state.elements))};
 }
+function tplNormName(name){ return String(name||"").trim().toLowerCase(); }
+/* Every template that exists, incl. hidden/deleted built-ins, for
+   same-name detection when saving. */
+function tplFindByName(store,name){
+  const want=tplNormName(name); if(!want) return null;
+  for(const [key] of TEMPLATES){
+    const id="b:"+key, nm=store.renamed[id]||t(key);
+    if(tplNormName(nm)===want) return {id:id,name:nm};
+  }
+  for(const g of GLABEL_TEMPLATES){
+    const id="g:"+g.name, nm=store.renamed[id]||g.name;
+    if(tplNormName(nm)===want) return {id:id,name:nm};
+  }
+  for(const u of store.user)
+    if(u&&tplNormName(u.name)===want) return {id:u.id,name:u.name};
+  return null;
+}
+function tplNameOf(store,id){
+  if(!id) return "";
+  if(id.startsWith("b:")) return store.renamed[id]||t(id.slice(2));
+  if(id.startsWith("g:")) return store.renamed[id]||id.slice(2);
+  const u=store.user.find(x=>x.id===id); return u?u.name:"";
+}
+/* Replace template id's content with the current design. Built-in and
+   gLabels templates get a stored override that allTemplates() builds
+   from (synced, survives reload); user templates are updated in place.
+   Stray user copies with the same name (from the old save bug) are
+   removed so only one template with that name remains. */
+function tplReplace(store,id,name){
+  if(!store.overrides||typeof store.overrides!=="object") store.overrides={};
+  if(!Array.isArray(store.deleted)) store.deleted=[];
+  store.deleted=store.deleted.filter(x=>x!==id);
+  if(id.startsWith("u:")){
+    const u=store.user.find(x=>x.id===id);
+    if(u){ u.name=name; u.design=currentDesign(); }
+    else store.user.push({id:id,name:name,design:currentDesign()});
+  }else{
+    store.overrides[id]={name:name,design:currentDesign()};
+    if(store.renamed[id]&&store.renamed[id]!==name) store.renamed[id]=name;
+  }
+  store.user=store.user.filter(u=>u.id===id||tplNormName(u.name)!==tplNormName(name));
+  editingTplId=id; currentTplId=id;
+  try{ localStorage.setItem("zs_current_tpl",id); }catch(e){}
+}
 function saveAsTemplate(existingId){
   const store=tplStore();
-  let name=prompt("Template name:","");
+  let name=prompt("Template name:",existingId?tplNameOf(store,existingId):"");
   if(name===null) return;
   name=name.trim()||("Predloga "+(store.user.length+1));
   if(zsLayoutRole!=="admin"&&tplAdminOnlyName(name)){
     toast("Templates ending in .Password are admin-only"); return; }
-  if(existingId&&existingId.startsWith("u:")){
-    const u=store.user.find(x=>x.id===existingId);
-    if(u){ u.name=name; u.design=currentDesign(); }
-  }else{
-    store.user.push({id:"u:"+Date.now(),name:name,design:currentDesign()});
+  const match=tplFindByName(store,name);
+  if(match&&match.id!==existingId){
+    if(!confirm('Template "'+match.name+'" already exists. Overwrite it with the current design?'))
+      return;
+    tplReplace(store,match.id,match.name);
+    tplSave(store); buildTemplates(); toast("Overwritten: "+match.name);
+    return;
   }
+  if(existingId){
+    tplReplace(store,existingId,name);
+    tplSave(store); buildTemplates(); toast("Saved: "+name);
+    return;
+  }
+  const id="u:"+Date.now();
+  store.user.push({id:id,name:name,design:currentDesign()});
+  editingTplId=id; currentTplId=id;
   tplSave(store); buildTemplates(); toast(name);
+}
+/* Right-click "Save changes": replace that template directly, no
+   prompt, no "(moja)" copy. */
+function saveTemplateChanges(item){
+  const store=tplStore();
+  tplReplace(store,item.id,item.name);
+  tplSave(store); buildTemplates(); toast("Saved: "+item.name);
 }
 function tplContextMenu(ev,item){
   ev.preventDefault();
@@ -1501,12 +1574,7 @@ function tplContextMenu(ev,item){
     b.textContent=label; b.addEventListener("click",()=>{ menu.remove(); fn(); }); menu.appendChild(b); };
   add("✏️ Edit template",()=>{ editingTplId=item.id; applyTemplateItem(item);
     toast("Editing: "+item.name+" — right-click template → Save changes"); });
-  add("💾 Save changes to this template",()=>{
-    if(item.id.startsWith("u:")) saveAsTemplate(item.id);
-    else { const store=tplStore();
-      store.user.push({id:"u:"+Date.now(),name:item.name+" (moja)",design:currentDesign()});
-      tplSave(store); buildTemplates(); }
-  });
+  add("💾 Save changes to this template",()=>saveTemplateChanges(item));
   add("⧉ Duplicate",()=>{
     const store=tplStore();
     store.user.push({id:"u:"+Date.now(),name:item.name+" kopija",
@@ -1530,7 +1598,8 @@ function tplContextMenu(ev,item){
     if(!confirm("Delete template "+item.name+"?")) return;
     const store=tplStore();
     if(item.id.startsWith("u:")) store.user=store.user.filter(x=>x.id!==item.id);
-    else if(!store.deleted.includes(item.id)) store.deleted.push(item.id);
+    else { if(!store.deleted.includes(item.id)) store.deleted.push(item.id);
+      if(store.overrides) delete store.overrides[item.id]; }
     tplSave(store); buildTemplates();
   });
   document.body.appendChild(menu);
