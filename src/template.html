@@ -395,7 +395,7 @@ main{position:relative}
 #ctx-menu button:hover{background:var(--accent-soft)}
 /* non-admin users: Boris's layout, static/green, no layout editing */
 body.layout-locked #free-workspace,body.layout-locked #grid-snap-btn,
-body.layout-locked #reset-layout,body.layout-locked #layout-history-btn,body.layout-locked .block-handle,
+body.layout-locked #reset-layout,body.layout-locked #layout-history-btn,body.layout-locked #save-layout-btn,body.layout-locked .block-handle,
 body.layout-locked .group-pick,body.layout-locked .ungroup-btn,
 body.layout-locked [data-t="layoutHint"]{display:none !important}
 body.layout-locked .drag-handle{display:none !important}
@@ -466,6 +466,7 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
   <button class="btn small" id="outlines-btn" type="button" title="Show or hide element outlines (never prints)">▭ Outlines: on</button>
   <button class="btn small" id="help-btn" type="button" title="Printing on the ZD220 — setup and tips">💡?</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
+  <button class="btn small" id="save-layout-btn" type="button" title="Save the current section layout now (admin only)">💾 Save layout</button>
   <button class="btn small" id="layout-history-btn" type="button" title="Restore an earlier section layout (admin only)">↩ Layout history</button>
 </div>
 
@@ -4684,6 +4685,25 @@ document.addEventListener("pointerdown",e=>{
   const fmt=ts=>{ const d=new Date(ts), pad=n=>String(n).padStart(2,"0");
     return pad(d.getDate())+". "+pad(d.getMonth()+1)+". "+d.getFullYear()+
       " "+pad(d.getHours())+":"+pad(d.getMinutes()); };
+  const saveBtn=$("save-layout-btn");
+  if(saveBtn) saveBtn.addEventListener("click",async()=>{
+    if(!window.__zsCanEditLayout()) return;
+    try{ saveLayout(); }catch(e){}
+    try{ if(window.__zsSaveBlockPos) window.__zsSaveBlockPos(); }catch(e){}
+    const keys=["zs_free_pos","zs_module_sizes","zs_free","zs_layout_v3","zs_grid_snap"];
+    const layout={}; keys.forEach(k=>layout[k]=localStorage.getItem(k));
+    saveBtn.disabled=true;
+    try{
+      const r=await fetch("/api/layout",{method:"POST",
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify({saveSnapshot:true,layout:layout,ts:Date.now()})});
+      const d=await r.json().catch(()=>null);
+      if(!r.ok||!d||!d.saved) throw new Error("save failed");
+      try{ localStorage.setItem("zs_layout_local_ts",String(Date.now())); }catch(e){}
+      toast("Layout saved "+fmt(d.saved));
+    }catch(e){ toast("Layout save failed"); }
+    saveBtn.disabled=false;
+  });
   btn.addEventListener("click",async()=>{
     if(!window.__zsCanEditLayout()) return;
     let hist=[];

@@ -8,7 +8,10 @@
    history before this, so older layouts cannot be recovered.
    GET ?history=1 (admin): snapshot timestamps.
    POST {restore:"<ts>"} (admin): make that snapshot the current layout,
-   snapshotting the layout it replaces first. */
+   snapshotting the layout it replaces first.
+   POST {saveSnapshot:true, layout:{...}, ts} (admin): store the sent
+   layout as current and force-snapshot it into history (Save layout
+   button), bypassing the 5-minute throttle. */
 const KEY = "layout-v1";
 const HISTORY_KEY = "layout-history-v1";
 const HISTORY_CAP = 20;
@@ -25,17 +28,23 @@ async function readHistory(kv) {
     return Array.isArray(hist) ? hist.filter(e => e && e.ts && e.layout) : [];
   } catch (e) { return []; }
 }
+async function snapshotLayout(kv, parsed, force) {
+  const hist = await readHistory(kv);
+  if (!force && hist.length &&
+      JSON.stringify(hist[0].layout) === JSON.stringify(parsed)) return;
+  if (!force && hist.length &&
+      Date.now() - Date.parse(hist[0].ts) < SNAPSHOT_MIN_MS) return;
+  const ts = new Date().toISOString();
+  hist.unshift({ ts, layout: parsed });
+  await kv.put(HISTORY_KEY, JSON.stringify(hist.slice(0, HISTORY_CAP)));
+  return ts;
+}
 async function snapshotCurrent(kv, force) {
   const current = await kv.get(KEY);
   if (!current) return;
   let parsed;
   try { parsed = JSON.parse(current); } catch (e) { return; }
-  const hist = await readHistory(kv);
-  if (hist.length && JSON.stringify(hist[0].layout) === current) return;
-  if (!force && hist.length &&
-      Date.now() - Date.parse(hist[0].ts) < SNAPSHOT_MIN_MS) return;
-  hist.unshift({ ts: new Date().toISOString(), layout: parsed });
-  await kv.put(HISTORY_KEY, JSON.stringify(hist.slice(0, HISTORY_CAP)));
+  return snapshotLayout(kv, parsed, force);
 }
 
 export async function onRequestGet(context) {
@@ -76,6 +85,19 @@ export async function onRequestPost(context) {
   let req;
   try { req = await context.request.json(); }
   catch (e) { return Response.json({ error: "invalid JSON" }, { status: 400 }); }
+  if (req && req.saveSnapshot) {
+    const lay = req.layout;
+    if (!lay || typeof lay !== "object" || Array.isArray(lay))
+      return Response.json({ error: "layout required" }, { status: 400 });
+    const body = JSON.stringify({ layout: lay,
+      ts: Number(req.ts) || Date.now() });
+    if (body.length > 256 * 1024)
+      return Response.json({ error: "too large" }, { status: 413 });
+    await kv.put(KEY, body);
+    const ts = await snapshotLayout(kv, JSON.parse(body), true);
+    return Response.json({ ok: true, saved: ts },
+      { headers: { "cache-control": "no-store" } });
+  }
   const hist = await readHistory(kv);
   const entry = hist.find(e => e.ts === (req && req.restore));
   if (!entry) return Response.json({ error: "snapshot not found" }, { status: 404 });
