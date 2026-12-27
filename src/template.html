@@ -882,6 +882,10 @@ const nextId = ()=>"e"+(uid++)+"_"+Date.now().toString(36);
    editable layout. The portable file / desktop app (file://) and any
    non-hosted copy with no PIN server keep full layout editing. */
 let zsLayoutRole = location.protocol==="file:" ? "admin" : "pending";
+let zsRoleResolve=null;
+window.__zsRoleReady = zsLayoutRole==="admin"
+  ? Promise.resolve("admin")
+  : new Promise(r=>{ zsRoleResolve=r; });
 window.__zsCanEditLayout=()=>zsLayoutRole==="admin";
 window.__zsLayoutUnlockHooks=[];
 function zsApplyLayoutRole(){
@@ -896,6 +900,14 @@ function zsApplyLayoutRole(){
 }
 function zsSetLayoutRole(role,user){
   zsLayoutRole = role==="admin" ? "admin" : "user";
+  if(zsRoleResolve){ zsRoleResolve(zsLayoutRole); zsRoleResolve=null; }
+  /* Admin-only *.Password templates: purge them from this computer for
+     a regular user, reveal them for the admin, flush any deferred save. */
+  try{
+    if(zsLayoutRole!=="admin") tplPurgeAdminOnlyLocal();
+    buildTemplates();
+    tplFlushDeferredSave();
+  }catch(e){}
   const cp=$("change-pin-btn"); if(cp) cp.hidden = zsLayoutRole!=="user"; const ul=$("user-label"); if(ul){ if(user){ ul.textContent="👤 "+user; ul.hidden=false; } else ul.hidden=true; }
   zsApplyLayoutRole();
   if(zsLayoutRole==="admin"){
@@ -1210,22 +1222,67 @@ function tplStore(){
     JSON.parse(localStorage.getItem("zs_templates")||"{}")); }
   catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false}; }
 }
-let tplSyncTimer=null;
+/* Admin-only templates: name ending ".Password" (case-insensitive) is
+   visible only to the admin. The server enforces this too; here the
+   client never renders, keeps or sends them for a regular user. */
+function tplAdminOnlyName(name){
+  return typeof name==="string" && name.trim().toLowerCase().endsWith(".password");
+}
+function tplStripAdminOnly(store){
+  if(!store||typeof store!=="object"||Array.isArray(store)) return store;
+  const ids=new Set();
+  if(Array.isArray(store.user))
+    for(const u of store.user) if(u&&u.id&&tplAdminOnlyName(u.name)) ids.add(u.id);
+  if(store.renamed&&typeof store.renamed==="object")
+    for(const [id,name] of Object.entries(store.renamed))
+      if(tplAdminOnlyName(name)) ids.add(id);
+  const out=Object.assign({},store);
+  if(Array.isArray(store.user))
+    out.user=store.user.filter(u=>!(u&&tplAdminOnlyName(u.name)));
+  if(store.renamed&&typeof store.renamed==="object"){
+    out.renamed={};
+    for(const [id,name] of Object.entries(store.renamed))
+      if(!ids.has(id)&&!tplAdminOnlyName(name)) out.renamed[id]=name;
+  }
+  for(const key of ["deleted","order"])
+    if(Array.isArray(store[key])) out[key]=store[key].filter(id=>!ids.has(id));
+  return out;
+}
+function tplPurgeAdminOnlyLocal(){
+  try{
+    const raw=localStorage.getItem("zs_templates");
+    if(!raw) return;
+    localStorage.setItem("zs_templates",
+      JSON.stringify(tplStripAdminOnly(JSON.parse(raw))));
+  }catch(e){}
+}
+let tplSyncTimer=null, tplDeferredSave=null;
+function tplFlushDeferredSave(){
+  if(tplDeferredSave){ const store=tplDeferredSave; tplDeferredSave=null; tplSave(store); }
+}
 function tplSave(store){
-  try{ localStorage.setItem("zs_templates",JSON.stringify(store)); }catch(e){}
+  /* Role not known yet: never sync a possibly-stripped store over the
+     admin's templates; defer until /__me answers. */
+  if(zsLayoutRole==="pending"){ tplDeferredSave=store; return; }
+  const effective = zsLayoutRole==="admin" ? store : tplStripAdminOnly(store);
+  try{ localStorage.setItem("zs_templates",JSON.stringify(effective)); }catch(e){}
   if(location.protocol!=="http:"&&location.protocol!=="https:") return;
   clearTimeout(tplSyncTimer);
   tplSyncTimer=setTimeout(async()=>{
     const st=$("tpl-sync-status");
     try{
       const r=await fetch("/api/templates",{method:"PUT",headers:{"content-type":"application/json"},
-        body:JSON.stringify(store)});
+        body:JSON.stringify(effective)});
       if(st) st.textContent=r.ok?"☁ synced":"☁ sync error "+r.status;
     }catch(e){ if(st) st.textContent="☁ offline"; }
   },600);
 }
 async function tplSyncLoad(){
   if(location.protocol!=="http:"&&location.protocol!=="https:") return;
+  /* Wait for the role so admin templates are not stripped by mistake
+     and a regular user never even receives them into local storage. */
+  await Promise.race([window.__zsRoleReady,
+    new Promise(r=>setTimeout(r,3000))]);
   const st0=$("tpl-sync-status"); if(st0) st0.textContent="☁ …";
   try{
     const r=await fetch("/api/templates",{cache:"no-store"});
@@ -1235,7 +1292,8 @@ async function tplSyncLoad(){
     const data=await r.json();
     if(data===null){ tplSave(tplStore()); return; }
     if(data&&typeof data==="object"){
-      try{ localStorage.setItem("zs_templates",JSON.stringify(data)); }catch(e){}
+      const effective = zsLayoutRole==="admin" ? data : tplStripAdminOnly(data);
+      try{ localStorage.setItem("zs_templates",JSON.stringify(effective)); }catch(e){}
       buildTemplates();
     }
   }catch(e){ const st=$("tpl-sync-status"); if(st) st.textContent="☁ sync failed"; }
@@ -1250,7 +1308,8 @@ function allTemplates(){
   for(const u of store.user)
     items.push({id:u.id,section:"main",name:u.name,bars:u.bars||[[4,3,80,10],[4,17,60,5]],
       build:()=>JSON.parse(JSON.stringify(u.design))});
-  const alive=items.filter(i=>!store.deleted.includes(i.id));
+  const alive=items.filter(i=>!store.deleted.includes(i.id) &&
+    (zsLayoutRole==="admin" || !tplAdminOnlyName(i.name)));
   const rank=id=>{ const i=store.order.indexOf(id); return i<0?9999:i; };
   return alive.sort((a,b)=>rank(a.id)-rank(b.id));
 }
@@ -1325,6 +1384,8 @@ function saveAsTemplate(existingId){
   let name=prompt("Template name:","");
   if(name===null) return;
   name=name.trim()||("Predloga "+(store.user.length+1));
+  if(zsLayoutRole!=="admin"&&tplAdminOnlyName(name)){
+    toast("Templates ending in .Password are admin-only"); return; }
   if(existingId&&existingId.startsWith("u:")){
     const u=store.user.find(x=>x.id===existingId);
     if(u){ u.name=name; u.design=currentDesign(); }
@@ -1359,6 +1420,8 @@ function tplContextMenu(ev,item){
     const name=prompt("Template name:",item.name);
     if(name===null) return;
     const store=tplStore(); const clean=name.trim()||item.name;
+    if(zsLayoutRole!=="admin"&&tplAdminOnlyName(clean)){
+      toast("Templates ending in .Password are admin-only"); return; }
     if(item.id.startsWith("u:")){ const u=store.user.find(x=>x.id===item.id); if(u) u.name=clean; }
     else store.renamed[item.id]=clean;
     tplSave(store); buildTemplates();
@@ -3536,7 +3599,7 @@ $("tpl-view").addEventListener("click",()=>{
   const store=tplStore(); store.listView=!store.listView; tplSave(store); buildTemplates();
 });
 $("tpl-export").addEventListener("click",()=>{
-  download(new Blob([JSON.stringify(tplStore(),null,2)],{type:"application/json"}),
+  download(new Blob([JSON.stringify(zsLayoutRole==="admin"?tplStore():tplStripAdminOnly(tplStore()),null,2)],{type:"application/json"}),
     "zebra-templates.json");
 });
 $("tpl-import").addEventListener("click",()=>$("tpl-import-file").click());

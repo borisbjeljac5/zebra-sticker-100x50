@@ -123,8 +123,11 @@ rejects their writes with 403. Regular users can change their own PIN
 admin PIN or another user's PIN; the new PIN is stored only as a salted
 SHA-256 hash in KV (`pin-overrides-v1`) and overrides `SITE_PINS` at login.
 The admin PIN cannot be changed in the app, and `/__admin` has a per-user
-Reset PIN button that clears the override back to the `SITE_PINS` PIN. The
-portable file / desktop app (no server)
+Reset PIN button that clears the override back to the `SITE_PINS` PIN.
+Templates whose name ends in `.Password` (e.g. `Denis.Password`) are
+admin-only: the template sync endpoint strips them from responses to
+regular users and preserves them against user writes, and the client
+never renders or stores them for a regular user. The portable file / desktop app (no server)
 keeps full layout editing.
 
 ## Repository layout
