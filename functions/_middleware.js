@@ -4,7 +4,7 @@
    Secrets live only in Cloudflare, never in this repository. If SITE_PIN is
    not set, the site stays open. Successful logins are logged (time, user,
    truncated user-agent, no IP) to KV key access-log-v1, capped at 500.
-   Admin-only log page: /__admin. GET /__me returns {user, role} for the
+   Admin-only log page: /__admin (also deletes *.Password templates). GET /__me returns {user, role} for the
    client; only the admin role may change the section layout, so
    PUT /api/layout is admin-only (users still GET Boris's layout).
    Regular users may change their own PIN at /__pin/change; the new PIN is
@@ -23,6 +23,7 @@ async function sha256Hex(text) {
 
 
 const LOG_KEY = "access-log-v1";
+const TEMPLATES_KEY = "templates-v1";
 const OVERRIDE_KEY = "pin-overrides-v1";
 const LOG_CAP = 500;
 const ADMIN_USER = "Boris (admin)";
@@ -152,8 +153,57 @@ function esc(text) {
   return String(text).replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-async function adminPage(env) {
+
+function isPasswordTemplateName(name) {
+  return typeof name === "string" &&
+    name.trim().toLowerCase().endsWith(".password");
+}
+async function getTemplateStore(env) {
+  if (!env.TEMPLATES_KV) return null;
+  try {
+    const raw = await env.TEMPLATES_KV.get(TEMPLATES_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return (obj && typeof obj === "object" && !Array.isArray(obj)) ? obj : null;
+  } catch (e) { return null; }
+}
+function countPasswordTemplates(store) {
+  if (!store || !Array.isArray(store.user)) return 0;
+  return store.user.filter(u => u && isPasswordTemplateName(u.name)).length;
+}
+/* Remove every *.Password user template plus references to them in
+   renamed/order/deleted. Everything else is preserved untouched.
+   Returns how many templates were deleted. Contents are never shown. */
+async function deletePasswordTemplates(env) {
+  const store = await getTemplateStore(env);
+  if (!store) return 0;
+  const removedIds = new Set();
+  let deleted = 0;
+  if (Array.isArray(store.user)) {
+    store.user = store.user.filter(u => {
+      if (u && isPasswordTemplateName(u.name)) {
+        deleted++;
+        if (u.id) removedIds.add(u.id);
+        return false;
+      }
+      return true;
+    });
+  }
+  if (store.renamed && typeof store.renamed === "object") {
+    for (const [id, name] of Object.entries(store.renamed))
+      if (removedIds.has(id) || isPasswordTemplateName(name))
+        delete store.renamed[id];
+  }
+  for (const key of ["deleted", "order"])
+    if (Array.isArray(store[key]))
+      store[key] = store[key].filter(id => !removedIds.has(id));
+  if (deleted || removedIds.size)
+    await env.TEMPLATES_KV.put(TEMPLATES_KEY, JSON.stringify(store));
+  return deleted;
+}
+async function adminPage(env, notice) {
   const overrides = await getPinOverrides(env);
+  const passwordTemplateCount = countPasswordTemplates(await getTemplateStore(env));
   const userNames = Object.keys(parseUserPins(env)).sort();
   let log = [];
   if (env.TEMPLATES_KV) {
@@ -191,6 +241,12 @@ button{padding:10px 16px;border:none;border-radius:9px;background:#b3261e;color:
 font-weight:700;cursor:pointer}</style></head><body>
 <h1>Zebralab access log</h1>
 <p>${log.length} logged login(s), newest first, capped at ${LOG_CAP}. Times UTC.</p>
+<h2>Password templates</h2>
+<p>${passwordTemplateCount} admin-only *.Password template(s) in synced templates. Contents are never shown here.</p>
+${notice ? `<p><strong>${esc(notice)}</strong></p>` : ""}
+<form method="POST" action="/__admin/delete-password-templates"
+ onsubmit="return confirm('Delete ALL *.Password templates permanently? This cannot be undone.')">
+<button type="submit">Delete all *.Password templates</button></form>
 <h2>Users</h2>
 <table><tr><th>User</th><th>PIN</th><th></th></tr>${userRows}</table>
 <h2>Logins per user</h2>
@@ -407,7 +463,8 @@ export async function onRequest(context) {
       return jsonResponse({ error: "admin only: layout is read-only for users" }, 403);
   }
   if (url.pathname === "/__admin" || url.pathname === "/__admin/clear" ||
-      url.pathname === "/__admin/reset-pin") {
+      url.pathname === "/__admin/reset-pin" ||
+      url.pathname === "/__admin/delete-password-templates") {
     if (!identity) return loginPage(false);
     if (identity.role !== "admin")
       return new Response("Admin only.", { status: 403,
@@ -428,7 +485,18 @@ export async function onRequest(context) {
       }
       return new Response(null, { status: 303, headers: { location: "/__admin" } });
     }
-    if (url.pathname === "/__admin") return adminPage(env);
+    if (url.pathname === "/__admin/delete-password-templates" &&
+        request.method === "POST") {
+      const deleted = await deletePasswordTemplates(env);
+      return new Response(null, { status: 303,
+        headers: { location: "/__admin?deleted=" + deleted } });
+    }
+    if (url.pathname === "/__admin") {
+      const d = url.searchParams.get("deleted");
+      const notice = d !== null && /^\d+$/.test(d)
+        ? `Deleted ${d} *.Password template(s).` : null;
+      return adminPage(env, notice);
+    }
     return new Response("Method not allowed.", { status: 405 });
   }
   if (identity) {
