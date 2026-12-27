@@ -122,7 +122,12 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 
 /* templates + elements */
 .tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tpl{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px;text-align:left}
+.tpl{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px;text-align:left;position:relative}
+.tpl .tpl-eye{position:absolute;top:4px;right:6px;font-size:13px;opacity:.55;cursor:pointer}
+.tpl .tpl-eye:hover{opacity:1}
+.tpl-hidden-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px dashed var(--line);
+  border-radius:9px;margin-bottom:6px;opacity:.85}
+.tpl-hidden-row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .tpl:hover{border-color:var(--accent);background:var(--accent-soft)}
 .tpl .thumb{height:34px;background:#fff;border:1px solid #c9d2db;border-radius:3px;margin-bottom:6px;position:relative;overflow:hidden}
 .tpl .name{font-size:12px;font-weight:700;line-height:1.25}
@@ -207,15 +212,22 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
 .el-item .lock-ic{flex:none}
 .el-item.grouped{margin-left:16px;width:calc(100% - 16px)}
 .el-item.group-head{background:var(--accent-soft);font-weight:700}
-.el-item[draggable=true]{cursor:grab}
+.el-item{cursor:grab}
 .el-item,.layer-row{position:relative}
 .drop-above::before,.drop-below::after{content:attr(data-drop-label);position:absolute;left:-4px;right:-4px;height:5px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px #fff,0 0 14px 4px var(--accent);z-index:50;pointer-events:none;font-size:11px;font-weight:800;color:#fff;text-align:right;padding-right:6px;line-height:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .drop-above::before{top:-7px}
 .drop-below::after{bottom:-7px}
 .layer-row.drop,.el-item.group-head.drop{outline:4px solid var(--accent);outline-offset:1px;box-shadow:0 0 16px 4px var(--accent)}
-.layer-row[draggable=true]{cursor:grab}
+.layer-row{cursor:grab}
 .layer-row.drop::after,.el-item.group-head.drop::after{content:attr(data-drop-label);position:absolute;right:6px;top:-10px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;box-shadow:0 0 12px var(--accent);z-index:50;pointer-events:none}
 .layer-row.dragging,.el-item.dragging{opacity:.45}
+.el-item,.layer-row{touch-action:none;-webkit-user-select:none;user-select:none}
+.layer-empty{margin-left:22px;width:calc(100% - 22px);padding:10px;border:2px dashed var(--line);
+  border-radius:9px;color:var(--muted);font-size:12.5px;font-weight:600;text-align:center;position:relative}
+.layer-empty.drop{border-color:var(--accent);color:var(--ink);outline:4px solid var(--accent);
+  outline-offset:1px;box-shadow:0 0 16px 4px var(--accent)}
+.drag-ghost{position:fixed;z-index:500;pointer-events:none;opacity:.88;margin:0;
+  box-shadow:0 10px 28px rgba(0,0,0,.45)}
 .el-item.group-head{cursor:grab}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
 .el-tools{position:absolute;display:flex;gap:2px;pointer-events:auto;transform:translate(-50%,-100%);
@@ -465,6 +477,7 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
 <div class="row" style="margin-bottom:8px">
 <button class="btn small" id="save-template" type="button">💾 <span data-t="saveTemplate">Save as template</span></button>
 <button class="btn small" id="tpl-view" type="button">☰</button>
+<button class="btn small" id="tpl-hidden-btn" type="button" hidden title="Hidden templates (admin only)">🙈 Hidden (0)</button>
 <button class="btn small" id="tpl-export" type="button">⬇</button>
 <button class="btn small" id="tpl-import" type="button">⬆</button>
 <input type="file" id="tpl-import-file" accept=".json,application/json" hidden>
@@ -473,6 +486,10 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
 <div class="tpl-grid" id="my-templates"></div>
 <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Built-in templates</summary>
 <div class="tpl-grid" id="templates" style="margin-top:8px"></div></details>
+<div id="tpl-hidden-panel" hidden style="margin-top:12px">
+<h2>🙈 Hidden templates (admin only)</h2>
+<div id="tpl-hidden-list"></div>
+</div>
 
           </div>
     </section>
@@ -1252,9 +1269,9 @@ function glabelBuild(t){
 /* ---- template manager: user templates, rename/delete/duplicate/reorder,
    persisted locally and exportable/importable as one JSON file ---- */
 function tplStore(){
-  try{ return Object.assign({user:[],renamed:{},deleted:[],order:[],listView:false},
+  try{ return Object.assign({user:[],renamed:{},deleted:[],order:[],listView:false,hidden:[]},
     JSON.parse(localStorage.getItem("zs_templates")||"{}")); }
-  catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false}; }
+  catch(e){ return {user:[],renamed:{},deleted:[],order:[],listView:false,hidden:[]}; }
 }
 /* Admin-only templates: name ending ".Password" (case-insensitive) is
    visible only to the admin. The server enforces this too; here the
@@ -1265,14 +1282,17 @@ function tplAdminOnlyName(name){
 function tplStripAdminOnly(store){
   if(!store||typeof store!=="object"||Array.isArray(store)) return store;
   const ids=new Set();
+  if(Array.isArray(store.hidden))
+    for(const id of store.hidden) if(typeof id==="string") ids.add(id);
   if(Array.isArray(store.user))
-    for(const u of store.user) if(u&&u.id&&tplAdminOnlyName(u.name)) ids.add(u.id);
+    for(const u of store.user) if(u&&u.id&&(u.hidden||tplAdminOnlyName(u.name))) ids.add(u.id);
   if(store.renamed&&typeof store.renamed==="object")
     for(const [id,name] of Object.entries(store.renamed))
       if(tplAdminOnlyName(name)) ids.add(id);
   const out=Object.assign({},store);
   if(Array.isArray(store.user))
-    out.user=store.user.filter(u=>!(u&&tplAdminOnlyName(u.name)));
+    out.user=store.user.filter(u=>!(u&&(u.hidden||ids.has(u.id)||tplAdminOnlyName(u.name))));
+  out.hidden=[]; /* users cannot hide templates or learn hidden ids */
   if(store.renamed&&typeof store.renamed==="object"){
     out.renamed={};
     for(const [id,name] of Object.entries(store.renamed))
@@ -1341,11 +1361,40 @@ function allTemplates(){
     items.push({id:"g:"+g.name,section:"my",name:store.renamed["g:"+g.name]||g.name,bars:g.bars,build:glabelBuild(g)});
   for(const u of store.user)
     items.push({id:u.id,section:"main",name:u.name,bars:u.bars||[[4,3,80,10],[4,17,60,5]],
+      hidden:!!u.hidden,
       build:()=>JSON.parse(JSON.stringify(u.design))});
-  const alive=items.filter(i=>!store.deleted.includes(i.id) &&
+  const hiddenIds=new Set(Array.isArray(store.hidden)?store.hidden:[]);
+  items.forEach(i=>{ i.hidden=!!i.hidden||hiddenIds.has(i.id); });
+  const alive=items.filter(i=>!store.deleted.includes(i.id) && !i.hidden &&
     (zsLayoutRole==="admin" || !tplAdminOnlyName(i.name)));
   const rank=id=>{ const i=store.order.indexOf(id); return i<0?9999:i; };
   return alive.sort((a,b)=>rank(a.id)-rank(b.id));
+}
+function hiddenTemplates(){
+  if(zsLayoutRole!=="admin") return [];
+  const store=tplStore();
+  const hiddenIds=new Set(Array.isArray(store.hidden)?store.hidden:[]);
+  const items=[];
+  for(const [key,bars,build] of TEMPLATES)
+    items.push({id:"b:"+key,name:store.renamed["b:"+key]||t(key),build:build});
+  for(const g of GLABEL_TEMPLATES)
+    items.push({id:"g:"+g.name,name:store.renamed["g:"+g.name]||g.name,build:glabelBuild(g)});
+  for(const u of store.user)
+    items.push({id:u.id,name:u.name,hidden:!!u.hidden,
+      build:()=>JSON.parse(JSON.stringify(u.design))});
+  return items.filter(i=>(i.hidden||hiddenIds.has(i.id)) &&
+    !store.deleted.includes(i.id));
+}
+function tplSetHidden(item,hide){
+  if(zsLayoutRole!=="admin") return;
+  const store=tplStore();
+  if(!Array.isArray(store.hidden)) store.hidden=[];
+  if(hide){ if(!store.hidden.includes(item.id)) store.hidden.push(item.id); }
+  else store.hidden=store.hidden.filter(id=>id!==item.id);
+  const u=store.user.find(x=>x.id===item.id);
+  if(u){ if(hide) u.hidden=true; else delete u.hidden; }
+  tplSave(store); buildTemplates();
+  toast((hide?"Hidden: ":"Unhidden: ")+item.name);
 }
 let editingTplId=null;
 let currentTplId=null;
@@ -1460,6 +1509,9 @@ function tplContextMenu(ev,item){
     else store.renamed[item.id]=clean;
     tplSave(store); buildTemplates();
   });
+  if(zsLayoutRole==="admin")
+    add(item.hidden?"👁 Unhide template":"🙈 Hide template (admin only)",
+      ()=>tplSetHidden(item,!item.hidden));
   add("🗑 Delete",()=>{
     if(!confirm("Delete template "+item.name+"?")) return;
     const store=tplStore();
@@ -1482,6 +1534,12 @@ function renderTemplates(box,items){
       if(h<=5) i.className="light"; thumb.appendChild(i); }
     const n=document.createElement("div"); n.className="name"; n.textContent=item.name;
     b.append(thumb,n);
+    if(zsLayoutRole==="admin"){
+      const eye=document.createElement("span"); eye.className="tpl-eye";
+      eye.textContent="👁"; eye.title="Hide template (admin only)";
+      eye.addEventListener("click",ev=>{ ev.stopPropagation(); tplSetHidden(item,true); });
+      b.appendChild(eye);
+    }
     b.addEventListener("click",()=>applyTemplateItem(item));
     b.addEventListener("contextmenu",ev=>tplContextMenu(ev,item));
     b.addEventListener("dragstart",ev=>ev.dataTransfer.setData("text/tpl",item.id));
@@ -1497,10 +1555,33 @@ function renderTemplates(box,items){
     box.appendChild(b);
   }
 }
+let tplHiddenOpen=false;
 function buildTemplates(){
   const items=allTemplates();
   renderTemplates($("templates"),items.filter(i=>i.section==="main"));
   renderTemplates($("my-templates"),items.filter(i=>i.section==="my"));
+  const btn=$("tpl-hidden-btn"), panel=$("tpl-hidden-panel"), list=$("tpl-hidden-list");
+  if(!btn||!panel||!list) return;
+  const hidden=hiddenTemplates();
+  btn.hidden=zsLayoutRole!=="admin";
+  btn.textContent="🙈 Hidden ("+hidden.length+")";
+  panel.hidden=!(zsLayoutRole==="admin"&&tplHiddenOpen);
+  list.innerHTML="";
+  if(!hidden.length){
+    list.innerHTML='<p class="hint">No hidden templates. Right-click a template → Hide, or use its 👁.</p>';
+  }
+  for(const item of hidden){
+    const row=document.createElement("div"); row.className="tpl-hidden-row";
+    const nm=document.createElement("span"); nm.className="t";
+    nm.textContent="🙈 "+item.name;
+    const un=document.createElement("button"); un.type="button";
+    un.className="btn small"; un.textContent="👁 Unhide";
+    un.addEventListener("click",()=>tplSetHidden(item,false));
+    row.append(nm,un);
+    row.addEventListener("contextmenu",ev=>tplContextMenu(ev,
+      Object.assign({},item,{hidden:true})));
+    list.appendChild(row);
+  }
 }
 
 /* ---------------- text layout ---------------- */
@@ -1998,8 +2079,160 @@ function renderElList(){
     toast("Moved into subgroup "+(g.name||""));
   };
 
+  const moveElementToLayer=(el,L)=>{
+    if(!el||!L) return;
+    if(el.layerId===L.id&&!el.group){ L.collapsed=false; renderElList(); return; }
+    /* dropping on a layer row takes the element out of any subgroup */
+    el.layerId=L.id; el.group=null; L.collapsed=false;
+    restackByLayer();
+    commit(true); renderElList(); drawPreview();
+    toast("Moved to "+L.name);
+  };
+  const moveElementBeside=(dragId,targetEl,above)=>{
+    if(!dragId||!targetEl||dragId===targetEl.id) return;
+    const from=state.elements.findIndex(e=>e.id===dragId);
+    if(from<0) return;
+    const [moved]=state.elements.splice(from,1);
+    moved.layerId=targetEl.layerId; /* joins its layer and subgroup;
+      onto an ungrouped element it leaves its subgroup */
+    moved.group=targetEl.group||null;
+    const ti=state.elements.findIndex(e=>e.id===targetEl.id);
+    state.elements.splice(above?ti+1:ti,0,moved);
+    const L=state.layers.find(x=>x.id===targetEl.layerId);
+    if(L) L.collapsed=false;
+    commit(true); renderElList(); drawPreview();
+  };
+  /* one drop decision for every drag kind and target kind; target is
+     {kind:"layer"|"element"|"group", layerId, elId, groupId, above} */
+  const handleLayerDrop=(d,target)=>{
+    if(!d||!target) return false;
+    if(target.kind==="layer"){
+      const L=state.layers.find(x=>x.id===target.layerId);
+      if(!L) return false;
+      if(d.kind==="layer"){ moveLayer(d.id,L.id,target.above); return true; }
+      if(d.kind==="subgroup"){ moveSubgroup(d.id,L.id); return true; }
+      const el=state.elements.find(x=>x.id===d.id);
+      if(el){ moveElementToLayer(el,L); return true; }
+      return false;
+    }
+    if(target.kind==="group"){
+      const g=state.groups[target.groupId]; if(!g) return false;
+      const members=subgroupMembers(target.groupId);
+      if(d.kind==="layer"){ moveLayer(d.id,g.layerId,target.above); return true; }
+      if(d.kind==="subgroup"){
+        if(d.id===target.groupId||!members.length) return false;
+        moveSubgroup(d.id,g.layerId,members[members.length-1].id,target.above);
+        return true;
+      }
+      const el=state.elements.find(x=>x.id===d.id);
+      if(el&&el.group!==target.groupId){
+        const L=state.layers.find(x=>x.id===g.layerId);
+        if(L) L.collapsed=false;
+        joinSubgroup(el,target.groupId); return true;
+      }
+      return false;
+    }
+    if(target.kind==="element"){
+      const el=state.elements.find(x=>x.id===target.elId);
+      if(!el) return false;
+      if(d.kind==="layer"){ moveLayer(d.id,el.layerId,target.above); return true; }
+      if(d.kind==="subgroup"){ moveSubgroup(d.id,el.layerId,el.id,target.above); return true; }
+      moveElementBeside(d.id,el,target.above); return true;
+    }
+    return false;
+  };
+  /* Pointer-based dragging (mouse + touch). HTML5 drag-and-drop from
+     <button> rows does not reliably start in Firefox, which is why
+     dragging into a new empty layer appeared to do nothing. */
+  const startPointerDrag=(ev,d,source)=>{
+    if(ev.button!==undefined&&ev.button>0) return;
+    if(ev.target.closest(".lock-ic,.eye,.grp-btn")) return;
+    const startX=ev.clientX,startY=ev.clientY;
+    let active=false,ghost=null,target=null;
+    const scroller=box.closest(".module-body");
+    const targetAt=(x,y)=>{
+      let node=document.elementFromPoint(x,y);
+      node=node&&node.closest?node.closest(".layer-row,.layer-empty,.el-item"):null;
+      if(!node||!box.contains(node)){
+        /* gaps / empty space below the last row: nearest row wins */
+        let best=null,bestDist=28;
+        box.querySelectorAll(".layer-row,.layer-empty,.el-item").forEach(n=>{
+          const r=n.getBoundingClientRect();
+          if(x<r.left-8||x>r.right+8) return;
+          const dist=Math.abs(y-(r.top+r.height/2));
+          if(dist<bestDist){ bestDist=dist; best=n; }
+        });
+        node=best;
+      }
+      if(!node) return null;
+      const r=node.getBoundingClientRect();
+      const above=y<r.top+r.height/2;
+      if(node.classList.contains("layer-row")||node.classList.contains("layer-empty"))
+        return {node,kind:"layer",layerId:node.dataset.layerId,above};
+      if(node.dataset.groupId)
+        return {node,kind:"group",groupId:node.dataset.groupId,above};
+      return {node,kind:"element",elId:node.dataset.elId,above};
+    };
+    const showInd=t=>{
+      clearInd();
+      if(!t) return;
+      const node=t.node;
+      if(t.kind==="layer"&&d.kind!=="layer"){
+        const L=state.layers.find(x=>x.id===t.layerId);
+        node.classList.add("drop");
+        node.dataset.dropLabel=(d.kind==="subgroup"?"subgroup into ":"into ")+(L?L.name:"layer");
+      }else if(t.kind==="group"&&d.kind==="element"){
+        const g=state.groups[t.groupId];
+        node.classList.add("drop");
+        node.dataset.dropLabel="into "+((g&&g.name)||"subgroup");
+      }else{
+        node.classList.add(t.above?"drop-above":"drop-below");
+        node.dataset.dropLabel=t.above?"▲ drop above":"▼ drop below";
+      }
+    };
+    const move=e2=>{
+      if(!active){
+        if(Math.hypot(e2.clientX-startX,e2.clientY-startY)<6) return;
+        active=true;
+        window.__zsDrag=d;
+        source.classList.add("dragging");
+        ghost=source.cloneNode(true);
+        ghost.classList.add("drag-ghost"); ghost.classList.remove("dragging");
+        ghost.style.width=source.offsetWidth+"px";
+        document.body.appendChild(ghost);
+      }
+      e2.preventDefault();
+      ghost.style.left=(e2.clientX+10)+"px";
+      ghost.style.top=(e2.clientY+10)+"px";
+      if(scroller){
+        const r=scroller.getBoundingClientRect();
+        if(e2.clientY<r.top+36) scroller.scrollTop-=14;
+        else if(e2.clientY>r.bottom-36) scroller.scrollTop+=14;
+      }
+      target=targetAt(e2.clientX,e2.clientY);
+      showInd(target);
+    };
+    const up=e2=>{
+      document.removeEventListener("pointermove",move);
+      document.removeEventListener("pointerup",up);
+      document.removeEventListener("pointercancel",up);
+      if(ghost) ghost.remove();
+      source.classList.remove("dragging");
+      clearInd();
+      window.__zsDrag=null;
+      if(active){
+        window.__zsSuppressClickUntil=Date.now()+400;
+        target=targetAt(e2.clientX,e2.clientY)||target;
+        handleLayerDrop(d,target);
+      }
+    };
+    document.addEventListener("pointermove",move);
+    document.addEventListener("pointerup",up);
+    document.addEventListener("pointercancel",up);
+  };
+
   function renderElement(el,L,color){
-    const b=document.createElement("button"); b.type="button"; b.draggable=true;
+    const b=document.createElement("button"); b.type="button"; b.draggable=false;
     b.dataset.elId=el.id;
     const selected=selectedIds.has(el.id);
     b.className="el-item"+(selected?" sel":"")+(el.group?" grouped":"")+(effHidden(el)?" is-hidden":"");
@@ -2045,40 +2278,7 @@ function renderElList(){
       const name=prompt("Element name",el.name||elLabel(el));
       if(name!==null){ el.name=name.trim(); commit(true); renderElList(); }
     });
-    b.addEventListener("dragstart",ev=>{
-      window.__zsDrag={kind:"element",id:el.id};
-      ev.dataTransfer.setData("text/plain",el.id);
-      ev.dataTransfer.effectAllowed="move";
-      b.classList.add("dragging");
-    });
-    b.addEventListener("dragend",()=>{ window.__zsDrag=null; clearInd(); b.classList.remove("dragging"); });
-    b.addEventListener("dragover",ev=>{
-      ev.preventDefault(); ev.dataTransfer.dropEffect="move";
-      const d=window.__zsDrag;
-      if(d&&d.kind==="layer") ind(b,ev,"▲ layer above "+(L?L.name:""),"▼ layer below "+(L?L.name:""));
-      else if(d&&d.kind==="subgroup") ind(b,ev,"▲ subgroup above","▼ subgroup below");
-      else ind(b,ev,el.group?"▲ drop above (into subgroup)":"▲ drop above",
-                      el.group?"▼ drop below (into subgroup)":"▼ drop below");
-    });
-    b.addEventListener("dragleave",()=>clearInd());
-    b.addEventListener("drop",ev=>{
-      ev.preventDefault();
-      const above=b.classList.contains("drop-above"); clearInd();
-      const d=window.__zsDrag; window.__zsDrag=null;
-      if(d&&d.kind==="layer"){ moveLayer(d.id,el.layerId,above); return; }
-      if(d&&d.kind==="subgroup"){ moveSubgroup(d.id,el.layerId,el.id,above); return; }
-      const dragId=ev.dataTransfer.getData("text/plain");
-      if(!dragId||dragId===el.id) return;
-      const from=state.elements.findIndex(e=>e.id===dragId);
-      if(from<0) return;
-      const [moved]=state.elements.splice(from,1);
-      moved.layerId=el.layerId; /* onto an element: joins its layer and
-        subgroup; onto an ungrouped element: leaves its subgroup */
-      moved.group=el.group||null;
-      const ti=state.elements.findIndex(e=>e.id===el.id);
-      state.elements.splice(above?ti+1:ti,0,moved);
-      commit(true); renderElList(); drawPreview();
-    });
+    b.addEventListener("pointerdown",ev=>startPointerDrag(ev,{kind:"element",id:el.id},b));
     box.appendChild(b);
   }
 
@@ -2086,7 +2286,7 @@ function renderElList(){
     const g=state.groups[gid];
     const members=subgroupMembers(gid);
     const head=document.createElement("button"); head.type="button";
-    head.draggable=true; head.dataset.groupId=gid;
+    head.draggable=false; head.dataset.groupId=gid;
     const allSel=members.length&&members.every(m=>selectedIds.has(m.id));
     head.className="el-item group-head"+(allSel?" sel":"")+(g.hidden?" is-hidden":"");
     head.style.marginLeft="22px";
@@ -2095,7 +2295,7 @@ function renderElList(){
     head.style.borderLeft="6px solid "+color;
     if(allSel) head.style.outline="2px solid var(--accent)";
     head.title="Subgroup in "+L.name+". Click: select. Double-click: expand / collapse. Drag: move subgroup (drop on a layer to move it there). Drop elements here to add them. Right-click: options";
-    const arrow=document.createElement("span"); arrow.textContent=g.collapsed?"▸":"▾";
+    const arrow=document.createElement("span"); arrow.className="grp-btn"; arrow.textContent=g.collapsed?"▸":"▾";
     arrow.title=g.collapsed?"Expand subgroup":"Collapse subgroup";
     arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; commit(); renderElList(); });
     const gt=document.createElement("span"); gt.className="t";
@@ -2105,16 +2305,16 @@ function renderElList(){
     glock.textContent=g.locked?"🔒":"🔓"; glock.title=g.locked?"Unlock subgroup":"Lock subgroup";
     glock.addEventListener("click",ev=>{ ev.stopPropagation();
       g.locked=!g.locked; commit(true); renderElList(); drawPreview(); });
-    const geye=document.createElement("span");
+    const geye=document.createElement("span"); geye.className="grp-btn";
     geye.textContent=g.hidden?"🙈":"👁"; geye.title=g.hidden?"Show subgroup":"Hide subgroup";
     geye.addEventListener("click",ev=>{ ev.stopPropagation();
       g.hidden=!g.hidden; commit(true); renderElList(); drawPreview(); });
-    const gpen=document.createElement("span");
+    const gpen=document.createElement("span"); gpen.className="grp-btn";
     gpen.textContent="✏️"; gpen.title="Rename subgroup";
     gpen.addEventListener("click",ev=>{ ev.stopPropagation();
       const name=prompt("Subgroup name",g.name||"Subgroup");
       if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); } });
-    const gun=document.createElement("span");
+    const gun=document.createElement("span"); gun.className="grp-btn";
     gun.textContent="⊟"; gun.title="Ungroup subgroup (elements stay in "+L.name+")";
     gun.addEventListener("click",ev=>{ ev.stopPropagation();
       members.forEach(m=>m.group=null); delete state.groups[gid];
@@ -2134,38 +2334,7 @@ function renderElList(){
       ev.preventDefault();
       g.collapsed=!g.collapsed; commit(); renderElList();
     });
-    head.addEventListener("dragstart",ev=>{
-      window.__zsDrag={kind:"subgroup",id:gid};
-      ev.dataTransfer.setData("text/plain","subgroup:"+gid);
-      ev.dataTransfer.effectAllowed="move";
-      head.classList.add("dragging");
-    });
-    head.addEventListener("dragend",()=>{ window.__zsDrag=null; clearInd(); head.classList.remove("dragging"); });
-    head.addEventListener("dragover",ev=>{
-      ev.preventDefault(); ev.dataTransfer.dropEffect="move";
-      const d=window.__zsDrag;
-      if(d&&d.kind==="layer") ind(head,ev,"▲ layer above "+L.name,"▼ layer below "+L.name);
-      else if(d&&d.kind==="subgroup"){
-        if(d.id===gid){ clearInd(); return; }
-        ind(head,ev,"▲ subgroup above","▼ subgroup below");
-      }else{
-        clearInd(); head.classList.add("drop");
-        head.dataset.dropLabel="into "+(g.name||"subgroup");
-      }
-    });
-    head.addEventListener("dragleave",()=>clearInd());
-    head.addEventListener("drop",ev=>{
-      ev.preventDefault();
-      const above=head.classList.contains("drop-above"); clearInd();
-      const d=window.__zsDrag; window.__zsDrag=null;
-      if(d&&d.kind==="layer"){ moveLayer(d.id,L.id,above); return; }
-      if(d&&d.kind==="subgroup"){
-        if(d.id!==gid) moveSubgroup(d.id,L.id,members[members.length-1].id,above);
-        return;
-      }
-      const el=state.elements.find(x=>x.id===ev.dataTransfer.getData("text/plain"));
-      if(el&&el.group!==gid) joinSubgroup(el,gid);
-    });
+    head.addEventListener("pointerdown",ev=>startPointerDrag(ev,{kind:"subgroup",id:gid},head));
     box.appendChild(head);
   }
 
@@ -2178,7 +2347,7 @@ function renderElList(){
     const row=document.createElement("div");
     row.className="layer-row"+(window.__zsActiveLayer===L.id?" active":"");
     row.dataset.layerId=L.id;
-    row.tabIndex=0; row.draggable=true;
+    row.tabIndex=0; row.draggable=false;
     row.style.background=color+"80"; /* 50% intensity */
     row.style.borderLeft="6px solid "+color;
     row.title="Drag to reorder layers. Click: active layer. Double-click: expand / collapse. Right-click: options. Drop elements here to move them into this layer";
@@ -2215,42 +2384,16 @@ function renderElList(){
       ev.preventDefault();
       L.collapsed=!L.collapsed; commit(); renderElList();
     });
-    row.addEventListener("dragstart",ev=>{
-      window.__zsDrag={kind:"layer",id:L.id};
-      ev.dataTransfer.setData("text/plain","layer:"+L.id);
-      ev.dataTransfer.effectAllowed="move";
-      row.classList.add("dragging");
-    });
-    row.addEventListener("dragend",()=>{ window.__zsDrag=null; clearInd(); row.classList.remove("dragging"); });
-    row.addEventListener("dragover",ev=>{
-      ev.preventDefault(); ev.dataTransfer.dropEffect="move";
-      const d=window.__zsDrag;
-      if(d&&d.kind==="layer"){
-        if(d.id===L.id){ clearInd(); return; }
-        ind(row,ev,"▲ above "+L.name,"▼ below "+L.name);
-      }else{
-        clearInd(); row.classList.add("drop");
-        row.dataset.dropLabel=(d&&d.kind==="subgroup"?"subgroup into ":"into ")+L.name;
-      }
-    });
-    row.addEventListener("dragleave",()=>clearInd());
-    row.addEventListener("drop",ev=>{
-      ev.preventDefault();
-      const above=row.classList.contains("drop-above"); clearInd();
-      const d=window.__zsDrag; window.__zsDrag=null;
-      if(d&&d.kind==="layer"){ moveLayer(d.id,L.id,above); return; }
-      if(d&&d.kind==="subgroup"){ moveSubgroup(d.id,L.id); return; }
-      const el=state.elements.find(x=>x.id===ev.dataTransfer.getData("text/plain"));
-      if(!el) return;
-      if(el.layerId===L.id&&!el.group) return;
-      /* dropping on a layer row takes the element out of any subgroup */
-      el.layerId=L.id; el.group=null; L.collapsed=false;
-      restackByLayer();
-      commit(true); renderElList(); drawPreview();
-      toast("Moved to "+L.name);
-    });
+    row.addEventListener("pointerdown",ev=>startPointerDrag(ev,{kind:"layer",id:L.id},row));
     box.appendChild(row);
     if(L.collapsed) return;
+    if(!members.length){
+      const empty=document.createElement("div");
+      empty.className="layer-empty";
+      empty.dataset.layerId=L.id;
+      empty.textContent="Empty layer — drop elements or subgroups here";
+      box.appendChild(empty);
+    }
     const seenGroups=new Set();
     [...members].reverse().forEach(el=>{
       if(el.group&&state.groups&&state.groups[el.group]){
@@ -3301,6 +3444,7 @@ function serializeLayout(){
 function saveLayout(){
   if(!window.__zsCanEditLayout()) return; /* users: layout never persists */
   try{ localStorage.setItem("zs_layout_v3",JSON.stringify(serializeLayout())); }catch(e){}
+  if(window.__zsLayoutSyncSoon) window.__zsLayoutSyncSoon();
 }
 function applyLayout(layout){
   if(window.__zsLayersDock) window.__zsLayersDock();
@@ -3632,6 +3776,10 @@ $("lock-btn").addEventListener("click",()=>{
 
 /* ---------------- template toolbar, fields, theme ---------------- */
 $("save-template").addEventListener("click",()=>saveAsTemplate(editingTplId));
+$("tpl-hidden-btn").addEventListener("click",()=>{
+  if(zsLayoutRole!=="admin") return;
+  tplHiddenOpen=!tplHiddenOpen; buildTemplates();
+});
 $("tpl-view").addEventListener("click",()=>{
   const store=tplStore(); store.listView=!store.listView; tplSave(store); buildTemplates();
 });
@@ -4557,11 +4705,11 @@ document.addEventListener("pointerdown",e=>{
       const d=await r.json();
       const lay=d&&d.restored&&d.restored.layout;
       if(!r.ok||!lay) throw new Error("restore failed");
-      for(const k of ["zs_free_pos","zs_module_sizes","zs_free","zs_layout","zs_grid_snap"]){
+      for(const k of ["zs_free_pos","zs_module_sizes","zs_free","zs_layout_v3","zs_grid_snap"]){
         if(lay[k]==null) localStorage.removeItem(k);
         else localStorage.setItem(k,lay[k]);
       }
-      sessionStorage.setItem("zs_layout_synced","1");
+      try{ localStorage.setItem("zs_layout_local_ts",String(Date.now())); }catch(e){}
       location.reload();
     }catch(e){ toast("Layout restore failed"); }
   });
@@ -4621,6 +4769,7 @@ document.addEventListener("pointerdown",e=>{
     if(cb&&cb.closest(".module")===mod){
       mod.classList.toggle("collapsed");
       cb.textContent=mod.classList.contains("collapsed")?"▸":"▾";
+      saveLayout(); /* admin collapse is part of the shared layout */
     }
   });
   /* drag the window by its title bar, anyone, clamped to the viewport */
@@ -4653,25 +4802,112 @@ document.addEventListener("pointerdown",e=>{
     }
   }catch(e){ win.style.left="40px"; win.style.top="90px"; }
 })();
+/* ---- global section layout sync: server is the source of truth ----
+   Admin edits PUT within ~1 s (retry until success, flush on hide);
+   every login (admin or user PIN, any computer) GETs and applies the
+   server layout exactly, reloading once if it differs locally. Users
+   are layout-locked and never PUT. A newer unsynced admin edit (local
+   timestamp ahead of the server) is pushed instead of overwritten. */
 (function(){
-  const keys=["zs_free_pos","zs_module_sizes","zs_free","zs_layout","zs_grid_snap"];
+  if(location.protocol==="file:") return; /* portable copy: local only */
+  const keys=["zs_free_pos","zs_module_sizes","zs_free","zs_layout_v3","zs_grid_snap"];
   const snap=()=>{const o={};keys.forEach(k=>o[k]=localStorage.getItem(k));return o;};
-  let last=JSON.stringify(snap());
-  fetch("/api/layout").then(r=>r.ok?r.json():null).then(d=>{
-    if(d&&d.layout&&JSON.stringify(d.layout)!==last&&!sessionStorage.getItem("zs_layout_synced")){
-      keys.forEach(k=>{ if(d.layout[k]==null) localStorage.removeItem(k);
-        else localStorage.setItem(k,d.layout[k]); });
-      sessionStorage.setItem("zs_layout_synced","1"); location.reload();
-    }
-  }).catch(()=>{});
-  setInterval(()=>{
+  const norm=lay=>{
+    if(!lay||typeof lay!=="object") return null;
+    const o={};
+    for(const k of keys) o[k]=lay[k]==null?null:String(lay[k]);
+    if(o.zs_layout_v3==null&&lay.zs_layout!=null) o.zs_layout_v3=String(lay.zs_layout);
+    return o;
+  };
+  let last=JSON.stringify(snap());      /* last local state accounted for */
+  let serverTs=0, putTimer=null, putting=false, applying=false, ready=false;
+  const localTs=()=>{ try{ return Number(localStorage.getItem("zs_layout_local_ts"))||0; }catch(e){ return 0; } };
+  const setLocalTs=v=>{ try{ localStorage.setItem("zs_layout_local_ts",String(v)); }catch(e){} };
+  function editingText(){
+    const a=document.activeElement;
+    return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.isContentEditable));
+  }
+  function applyServer(lay,ts){
+    applying=true;
+    keys.forEach(k=>{ if(lay[k]==null) localStorage.removeItem(k);
+      else localStorage.setItem(k,lay[k]); });
+    setLocalTs(ts||Date.now());
+    last=JSON.stringify(snap());
+    /* reload once so every section/size/collapse is rebuilt from the
+       server copy; after reload local == server, so no loop */
+    location.reload();
+  }
+  async function putNow(keepalive){
+    if(!ready||putting||applying||!window.__zsCanEditLayout()) return;
     const cur=JSON.stringify(snap());
-    if(cur!==last){ last=cur;
-      if(window.__zsCanEditLayout())
-        fetch("/api/layout",{method:"PUT",headers:{"content-type":"application/json"},
-          body:JSON.stringify({layout:snap()})}).catch(()=>{});
+    if(cur===last&&serverTs) return;
+    putting=true;
+    const ts=Math.max(Date.now(),localTs());
+    try{
+      const r=await fetch("/api/layout",{method:"PUT",keepalive:!!keepalive,
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify({layout:snap(),ts:ts})});
+      if(r.ok){ last=cur; serverTs=ts; setLocalTs(ts); }
+      /* on failure last stays stale, so the interval retries */
+    }catch(e){ /* offline: interval retries */ }
+    putting=false;
+  }
+  window.__zsLayoutSyncSoon=()=>{
+    if(!ready||!window.__zsCanEditLayout()) return;
+    setLocalTs(Date.now());
+    clearTimeout(putTimer);
+    putTimer=setTimeout(()=>putNow(false),700);
+  };
+  async function pull(isLoad){
+    let d=null;
+    try{
+      const r=await fetch("/api/layout",{headers:{"accept":"application/json"}});
+      if(!r.ok) return;
+      d=await r.json();
+    }catch(e){ return; }
+    const lay=norm(d&&d.layout);
+    const ts=Number(d&&d.ts)||0;
+    ready=true;
+    if(!lay){
+      /* nothing on the server yet: admin seeds it with his layout */
+      if(window.__zsCanEditLayout()){ serverTs=0; last=""; putNow(false); }
+      return;
     }
-  },4000);
+    serverTs=ts;
+    const serverJson=JSON.stringify(lay);
+    const localJson=JSON.stringify(snap());
+    if(serverJson===localJson){ last=localJson; if(ts>localTs()) setLocalTs(ts); return; }
+    if(window.__zsCanEditLayout()&&(localTs()>ts||ts===0)){
+      /* admin edit made here has not reached the server yet: push it */
+      last=""; putNow(false); return;
+    }
+    if(!isLoad&&editingText()) return; /* next poll/focus applies it */
+    applyServer(lay,ts);
+  }
+  /* wait for the role so a user never PUTs and an admin's newer local
+     edit is recognised before the server copy is applied */
+  if(window.__zsRoleReady) window.__zsRoleReady.then(()=>pull(true));
+  else pull(true);
+  setInterval(()=>{
+    if(applying) return;
+    const cur=JSON.stringify(snap());
+    if(cur!==last&&window.__zsCanEditLayout()){
+      if(localTs()<=serverTs) setLocalTs(Date.now());
+      putNow(false);
+    }
+  },1000);
+  let lastPull=Date.now();
+  const maybePull=()=>{
+    if(Date.now()-lastPull<5000||applying) return;
+    lastPull=Date.now(); pull(false);
+  };
+  setInterval(maybePull,20000);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="hidden") putNow(true);
+    else maybePull();
+  });
+  window.addEventListener("focus",maybePull);
+  window.addEventListener("pagehide",()=>putNow(true));
 })();
 
 /* stale drag/menu cleanup: a dropped drag or open menu must never eat clicks */
@@ -4680,6 +4916,11 @@ document.addEventListener("pointerdown",e=>{
     document.querySelectorAll(".drop-above,.drop-below,.drop,.dragging").forEach(n=>{
       n.classList.remove("drop-above","drop-below","drop","dragging");
       n.removeAttribute("data-drop-label"); }); };
+  document.addEventListener("click",e=>{
+    if(window.__zsSuppressClickUntil&&Date.now()<window.__zsSuppressClickUntil){
+      e.preventDefault(); e.stopPropagation();
+    }
+  },true);
   document.addEventListener("dragend",clearDrag,true);
   document.addEventListener("drop",()=>setTimeout(clearDrag,0),true);
   window.addEventListener("blur",clearDrag);

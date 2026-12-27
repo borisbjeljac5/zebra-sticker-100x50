@@ -4,7 +4,9 @@
    Access is already gated by the PIN middleware in ../_middleware.js.
    Requires a KV namespace bound to the Pages project as TEMPLATES_KV.
 
-   Admin-only templates: any template whose name ends in ".Password"
+   Admin-only templates: templates the admin hid (store.hidden ids /
+   user template hidden flag), and any template whose name ends in
+   ".Password"
    (case-insensitive, e.g. "Denis.Password") is visible only to the
    admin (Boris). Defence in depth, enforced here on the server:
    - GET for a non-admin strips admin-only templates (and references
@@ -34,9 +36,11 @@ function isAdmin(context) {
 function adminOnlyIds(store) {
   const ids = new Set();
   if (!store || typeof store !== "object") return ids;
+  if (Array.isArray(store.hidden))
+    for (const id of store.hidden) if (typeof id === "string") ids.add(id);
   if (Array.isArray(store.user))
     for (const u of store.user)
-      if (u && u.id && isAdminOnlyName(u.name)) ids.add(u.id);
+      if (u && u.id && (u.hidden || isAdminOnlyName(u.name))) ids.add(u.id);
   if (store.renamed && typeof store.renamed === "object")
     for (const [id, name] of Object.entries(store.renamed))
       if (isAdminOnlyName(name)) ids.add(id);
@@ -49,7 +53,10 @@ function stripAdminOnly(store) {
   const ids = adminOnlyIds(store);
   const out = Object.assign({}, store);
   if (Array.isArray(store.user))
-    out.user = store.user.filter(u => !(u && isAdminOnlyName(u.name)));
+    out.user = store.user.filter(u => !(u && (u.hidden || ids.has(u.id) ||
+      isAdminOnlyName(u.name))));
+  /* users neither learn which templates are hidden nor hide their own */
+  out.hidden = [];
   if (store.renamed && typeof store.renamed === "object") {
     out.renamed = {};
     for (const [id, name] of Object.entries(store.renamed))
@@ -84,7 +91,7 @@ function mergeUserPut(incoming, existing) {
       out[key] = out[key].filter(id => !ids.has(id));
 
   if (Array.isArray(existing.user)) {
-    const kept = existing.user.filter(u => u && isAdminOnlyName(u.name));
+    const kept = existing.user.filter(u => u && ids.has(u.id));
     out.user = (Array.isArray(out.user) ? out.user : []).concat(kept);
   }
   if (existing.renamed && typeof existing.renamed === "object") {
@@ -99,6 +106,8 @@ function mergeUserPut(incoming, existing) {
       out[key] = base.concat(kept.filter(id => !base.includes(id)));
     }
   }
+  if (Array.isArray(existing.hidden))
+    out.hidden = existing.hidden.filter(id => typeof id === "string");
   return out;
 }
 

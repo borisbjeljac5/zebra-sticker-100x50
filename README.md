@@ -124,7 +124,12 @@ admin PIN or another user's PIN; the new PIN is stored only as a salted
 SHA-256 hash in KV (`pin-overrides-v1`) and overrides `SITE_PINS` at login.
 The admin PIN cannot be changed in the app, and `/__admin` has a per-user
 Reset PIN button that clears the override back to the `SITE_PINS` PIN.
-Templates whose name ends in `.Password` (e.g. `Denis.Password`) are
+The synced section layout is the source of truth: admin edits sync to
+the server within about a second, and every login (admin or user PIN,
+any computer) applies the server layout exactly. Templates the admin
+hides (right-click → Hide, or the template's 👁; Hidden (n) button on
+the Templates panel lists them with Unhide) and templates whose name
+ends in `.Password` (e.g. `Denis.Password`) are
 admin-only: the template sync endpoint strips them from responses to
 regular users and preserves them against user writes, and the client
 never renders or stores them for a regular user. The portable file / desktop app (no server)
