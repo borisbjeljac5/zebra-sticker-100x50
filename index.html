@@ -423,6 +423,7 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
       <button type="button" data-scheme="scheme-purple" title="Purple" style="background:#7c3aed"></button>
       <button type="button" data-scheme="scheme-red" title="Red" style="background:#c0392b"></button>
     </span>
+    <span id="user-label" hidden style="color:#fff;font-size:12.5px;font-weight:700"></span>
     <button class="btn ghost-dark" id="change-pin-btn" type="button" hidden>🔑 Change PIN</button>
     <button class="btn ghost-dark" id="lock-btn" type="button">🔒 <span data-t="lock">Lock</span></button>
     <button class="btn ghost-dark" id="about-btn" type="button">ℹ <span data-t="about">About</span></button>
@@ -905,9 +906,9 @@ function zsApplyLayoutRole(){
     const b=$(id); if(b) b.disabled=locked;
   }
 }
-function zsSetLayoutRole(role){
+function zsSetLayoutRole(role,user){
   zsLayoutRole = role==="admin" ? "admin" : "user";
-  const cp=$("change-pin-btn"); if(cp) cp.hidden = zsLayoutRole!=="user";
+  const cp=$("change-pin-btn"); if(cp) cp.hidden = zsLayoutRole!=="user"; const ul=$("user-label"); if(ul){ if(user){ ul.textContent="👤 "+user; ul.hidden=false; } else ul.hidden=true; }
   zsApplyLayoutRole();
   if(zsLayoutRole==="admin"){
     window.__zsLayoutUnlockHooks.splice(0).forEach(fn=>{
@@ -918,7 +919,7 @@ function zsSetLayoutRole(role){
 zsApplyLayoutRole();
 if(zsLayoutRole!=="admin"){
   fetch("/__me",{headers:{"accept":"application/json"}}).then(r=>{
-    if(r.ok) return r.json().then(d=>zsSetLayoutRole(d&&d.role));
+    if(r.ok) return r.json().then(d=>zsSetLayoutRole(d&&d.role,d&&d.user));
     if(r.status===401||r.status===403){ zsSetLayoutRole("user"); return; }
     zsSetLayoutRole("admin"); /* no PIN server here: static/local copy */
   }).catch(()=>zsSetLayoutRole("admin"));
