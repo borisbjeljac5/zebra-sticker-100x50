@@ -1,8 +1,10 @@
 /* PIN gate for the hosted site (Cloudflare Pages Function).
-   The PIN itself lives only in the SITE_PIN environment variable set in
-   the Cloudflare dashboard, never in this repository. If SITE_PIN is not
-   set, the site stays open, so deploying this file cannot lock anyone out
-   before the PIN is configured. */
+   Admin PIN: SITE_PIN secret. Optional extra users: SITE_PINS secret, JSON
+   object mapping name to PIN, e.g. {"Ana":"1234","Marko":"5678"}.
+   Secrets live only in Cloudflare, never in this repository. If SITE_PIN is
+   not set, the site stays open. Successful logins are logged (time, user,
+   truncated user-agent, no IP) to KV key access-log-v1, capped at 500.
+   Admin-only log page: /__admin. 2FA and QR login stay disabled. */
 
 const COOKIE = "zebra_pin_ok";
 
@@ -11,6 +13,118 @@ async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
+
+const LOG_KEY = "access-log-v1";
+const LOG_CAP = 500;
+const ADMIN_USER = "Boris (admin)";
+
+function parseUserPins(env) {
+  if (!env.SITE_PINS) return {};
+  try {
+    const obj = JSON.parse(env.SITE_PINS);
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+    const out = {};
+    for (const [name, pin] of Object.entries(obj)) {
+      const n = String(name).trim(), v = String(pin).trim();
+      if (n && v) out[n] = v;
+    }
+    return out;
+  } catch (e) { return {}; }
+}
+function b64urlEncode(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(text) {
+  const b64 = text.replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - text.length % 4) % 4);
+  const bin = atob(b64);
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+async function cookieValue(adminPin, user, role) {
+  const sig = await sha256Hex("zebra-user:" + adminPin + ":" + role + ":" + user);
+  return "v2." + b64urlEncode(user) + "." + role + "." + sig;
+}
+async function identify(request, env, adminPin, legacyExpected) {
+  const cookies = request.headers.get("cookie") || "";
+  const pair = cookies.split(";").map(c => c.trim())
+    .find(c => c.startsWith(COOKIE + "="));
+  if (!pair) return null;
+  const value = pair.slice(COOKIE.length + 1);
+  if (value === legacyExpected) return { user: ADMIN_USER, role: "admin" };
+  const parts = value.split(".");
+  if (parts.length !== 4 || parts[0] !== "v2") return null;
+  let user;
+  try { user = b64urlDecode(parts[1]); } catch (e) { return null; }
+  const role = parts[2];
+  if (role !== "admin" && role !== "user") return null;
+  const expected = await cookieValue(adminPin, user, role);
+  if (value !== expected) return null;
+  if (role === "user" && !(user in parseUserPins(env))) return null;
+  return { user, role };
+}
+async function logAccess(env, request, user, role) {
+  if (!env.TEMPLATES_KV) return;
+  try {
+    let log = [];
+    const raw = await env.TEMPLATES_KV.get(LOG_KEY);
+    if (raw) { try { log = JSON.parse(raw); } catch (e) { log = []; } }
+    if (!Array.isArray(log)) log = [];
+    log.push({
+      time: new Date().toISOString(),
+      user, role,
+      ua: String(request.headers.get("user-agent") || "").slice(0, 160)
+    });
+    if (log.length > LOG_CAP) log = log.slice(-LOG_CAP);
+    await env.TEMPLATES_KV.put(LOG_KEY, JSON.stringify(log));
+  } catch (e) { /* logging must never block login */ }
+}
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+async function adminPage(env) {
+  let log = [];
+  if (env.TEMPLATES_KV) {
+    const raw = await env.TEMPLATES_KV.get(LOG_KEY);
+    if (raw) { try { log = JSON.parse(raw); } catch (e) { log = []; } }
+  }
+  if (!Array.isArray(log)) log = [];
+  const counts = {};
+  for (const e of log) counts[e.user] = (counts[e.user] || 0) + 1;
+  const countRows = Object.entries(counts).sort((a, b) => b[1] - a[1])
+    .map(([u, n]) => `<tr><td>${esc(u)}</td><td>${n}</td></tr>`).join("") ||
+    `<tr><td colspan="2">No logins logged yet.</td></tr>`;
+  const rows = [...log].reverse().slice(0, 200).map(e =>
+    `<tr><td>${esc(e.time)}</td><td>${esc(e.user)}</td><td>${esc(e.role || "")}</td><td class="ua">${esc(e.ua || "")}</td></tr>`
+  ).join("");
+  return new Response(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Zebralab access log</title>
+<style>body{font-family:system-ui,sans-serif;margin:24px;color:#17202a;background:#f6f8f8}
+table{border-collapse:collapse;background:#fff;margin:0 0 28px;min-width:min(680px,100%)}
+th,td{border:1px solid #d8dee5;padding:7px 10px;text-align:left;font-size:14px}
+th{background:#132a2e;color:#fff}.ua{font-size:12px;color:#64707d;word-break:break-all}
+button{padding:10px 16px;border:none;border-radius:9px;background:#b3261e;color:#fff;
+font-weight:700;cursor:pointer}</style></head><body>
+<h1>Zebralab access log</h1>
+<p>${log.length} logged login(s), newest first, capped at ${LOG_CAP}. Times UTC.</p>
+<h2>Logins per user</h2>
+<table><tr><th>User</th><th>Logins</th></tr>${countRows}</table>
+<h2>Recent logins</h2>
+<table><tr><th>Time</th><th>User</th><th>Role</th><th>Browser / device</th></tr>${rows}</table>
+<form method="POST" action="/__admin/clear"
+ onsubmit="return confirm('Clear the whole access log?')">
+<button type="submit">Clear log</button></form>
+<p><a href="/">Back to zebralab</a></p>
+</body></html>`, {
+    headers: { "content-type": "text/html; charset=utf-8",
+               "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" }
+  });
+}
 
 function base32Decode(str){
   const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -97,14 +211,23 @@ export async function onRequest(context) {
   if (url.pathname === "/__pin" && request.method === "POST") {
     const form = await request.formData();
     const given = String(form.get("pin") || "").trim();
-    if (given === pin && await totpOk(env.TOTP_SECRET, form.get("totp"))) {
+    let identity = null;
+    if (given === pin) identity = { user: ADMIN_USER, role: "admin" };
+    else {
+      for (const [name, userPin] of Object.entries(parseUserPins(env))) {
+        if (given === userPin) { identity = { user: name, role: "user" }; break; }
+      }
+    }
+    if (identity && await totpOk(env.TOTP_SECRET, form.get("totp"))) {
       const remember = form.get("remember") === "24h";
       const maxAge = remember ? `; Max-Age=${60 * 60 * 24}` : "";
+      const value = await cookieValue(pin, identity.user, identity.role);
+      await logAccess(env, request, identity.user, identity.role);
       return new Response(null, {
         status: 303,
         headers: {
           location: "/",
-          "set-cookie": `${COOKIE}=${expected}; Path=/; HttpOnly; Secure; SameSite=Lax${maxAge}`
+          "set-cookie": `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax${maxAge}`
         }
       });
     }
@@ -122,46 +245,19 @@ export async function onRequest(context) {
   }
 
 
-  if (url.pathname === "/__qr" && request.method === "POST") {
-    const token = crypto.randomUUID();
-    if (env.TEMPLATES_KV) await env.TEMPLATES_KV.put("qr:"+token,"pending",{expirationTtl:300});
-    return Response.json({token});
-  }
-  if (url.pathname === "/__qr/status") {
-    const t = url.searchParams.get("t")||"";
-    const v = env.TEMPLATES_KV ? await env.TEMPLATES_KV.get("qr:"+t) : null;
-    if (v === "approved") {
-      await env.TEMPLATES_KV.delete("qr:"+t);
-      return new Response("ok",{headers:{"set-cookie":
-        `${COOKIE}=${expected}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${60*60*24}`}});
+  const identity = await identify(request, env, pin, expected);
+  if (url.pathname === "/__admin" || url.pathname === "/__admin/clear") {
+    if (!identity) return loginPage(false);
+    if (identity.role !== "admin")
+      return new Response("Admin only.", { status: 403,
+        headers: { "cache-control": "no-store" } });
+    if (url.pathname === "/__admin/clear" && request.method === "POST") {
+      if (env.TEMPLATES_KV) await env.TEMPLATES_KV.delete(LOG_KEY);
+      return new Response(null, { status: 303, headers: { location: "/__admin" } });
     }
-    return new Response("pending",{status:202});
+    if (url.pathname === "/__admin") return adminPage(env);
+    return new Response("Method not allowed.", { status: 405 });
   }
-  if (url.pathname === "/__approve") {
-    if (request.method === "POST") {
-      const form = await request.formData();
-      const t = String(form.get("t")||"");
-      if (String(form.get("pin")||"").trim() === pin &&
-          await totpOk(env.TOTP_SECRET, form.get("totp")) && env.TEMPLATES_KV) {
-        await env.TEMPLATES_KV.put("qr:"+t,"approved",{expirationTtl:300});
-        return new Response("Approved. The other screen is unlocked.",{headers:{"content-type":"text/html"}});
-      }
-      return new Response("Wrong PIN or code.",{status:401});
-    }
-    const t = url.searchParams.get("t")||"";
-    return new Response(`<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1">
-      <form method="POST" style="font-family:system-ui;max-width:320px;margin:40px auto;text-align:center">
-      <h2>Approve zebralab login</h2><input type="hidden" name="t" value="${t}">
-      <p><input name="pin" type="password" inputmode="numeric" placeholder="PIN" required style="font-size:22px;width:100%;padding:10px"></p>
-      <p></p>
-      <button style="width:100%;padding:12px;font-size:16px">Approve</button></form>`,
-      {headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
-  }
-
-  const cookies = request.headers.get("cookie") || "";
-  const ok = cookies.split(";").some(c => c.trim() === `${COOKIE}=${expected}`);
-  if (ok) return next();
+  if (identity) return next();
   return loginPage(false);
 }
-
-/* 2FA deploy trigger */

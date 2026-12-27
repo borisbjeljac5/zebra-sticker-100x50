@@ -109,8 +109,13 @@ attaches the .exe to version-tag releases.
 
 The app is hosted on Cloudflare Pages at https://zebralab.pages.dev,
 auto-deployed from this repository, kept out of search engines, and
-protected by a server-side PIN gate (`functions/_middleware.js`). The PIN
-is set only as the `SITE_PIN` secret in the Cloudflare dashboard.
+protected by a server-side PIN gate (`functions/_middleware.js`). The admin
+PIN is set only as the `SITE_PIN` secret in the Cloudflare dashboard.
+Optional extra users: set a `SITE_PINS` secret with a JSON object mapping
+name to PIN, e.g. `{"Ana":"1234","Marko":"5678"}`. Each successful login
+(time, user, browser; no IP) is logged to KV, capped at 500 entries; the
+admin PIN can view counts and recent logins at `/__admin` and clear the log
+there. Other users get 403 on that page.
 
 ## Repository layout
 
