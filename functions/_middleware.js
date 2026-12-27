@@ -28,6 +28,13 @@ const OVERRIDE_KEY = "pin-overrides-v1";
 const LOG_CAP = 500;
 const ADMIN_USER = "Boris (admin)";
 
+/* Automatic logout after 2 minutes without activity (Boris, 27. 12. 2026). */
+const IDLE_LOGOUT_SCRIPT = `<script>(function(){var t;function r(){clearTimeout(t);` +
+  `t=setTimeout(function(){location.href="/__logout";},120000);}` +
+  `["pointerdown","pointermove","keydown","touchstart","wheel","click","input"]` +
+  `.forEach(function(e){addEventListener(e,r,{passive:true});});r();})();<\/script>`;
+
+
 function parseUserPins(env) {
   if (!env.SITE_PINS) return {};
   try {
@@ -126,7 +133,7 @@ background:#0f766e;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 <button type="submit">Change PIN</button>
 <div class="msg ${message && message.ok ? "ok" : "err"}">${message ? esc(message.text) : ""}</div>
 <p style="text-align:center;margin-top:10px"><a href="/">Back to zebralab</a></p>
-</form></body></html>`, {
+</form>${IDLE_LOGOUT_SCRIPT}</body></html>`, {
     status: status || 200,
     headers: { "content-type": "text/html; charset=utf-8",
                "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" }
@@ -207,8 +214,10 @@ async function adminPage(env, notice) {
   const userNames = Object.keys(parseUserPins(env)).sort();
   let log = [];
   if (env.TEMPLATES_KV) {
-    const raw = await env.TEMPLATES_KV.get(LOG_KEY);
-    if (raw) { try { log = JSON.parse(raw); } catch (e) { log = []; } }
+    try {
+      const raw = await env.TEMPLATES_KV.get(LOG_KEY);
+      if (raw) { try { log = JSON.parse(raw); } catch (e) { log = []; } }
+    } catch (e) { log = []; /* a KV hiccup must never hide the admin page */ }
   }
   if (!Array.isArray(log)) log = [];
   const counts = {};
@@ -240,13 +249,13 @@ th{background:#132a2e;color:#fff}.ua{font-size:12px;color:#64707d;word-break:bre
 button{padding:10px 16px;border:none;border-radius:9px;background:#b3261e;color:#fff;
 font-weight:700;cursor:pointer}</style></head><body>
 <h1>Zebralab access log</h1>
-<p>${log.length} logged login(s), newest first, capped at ${LOG_CAP}. Times UTC.</p>
 <h2>Password templates</h2>
 <p>${passwordTemplateCount} admin-only *.Password template(s) in synced templates. Contents are never shown here.</p>
 ${notice ? `<p><strong>${esc(notice)}</strong></p>` : ""}
 <form method="POST" action="/__admin/delete-password-templates"
  onsubmit="return confirm('Delete ALL *.Password templates permanently? This cannot be undone.')">
 <button type="submit">Delete all *.Password templates</button></form>
+<p>${log.length} logged login(s), newest first, capped at ${LOG_CAP}. Times UTC. You are logged out automatically after 2 minutes without activity.</p>
 <h2>Users</h2>
 <table><tr><th>User</th><th>PIN</th><th></th></tr>${userRows}</table>
 <h2>Logins per user</h2>
@@ -257,7 +266,7 @@ ${notice ? `<p><strong>${esc(notice)}</strong></p>` : ""}
  onsubmit="return confirm('Clear the whole access log?')">
 <button type="submit">Clear log</button></form>
 <p><a href="/">Back to zebralab</a></p>
-</body></html>`, {
+${IDLE_LOGOUT_SCRIPT}</body></html>`, {
     headers: { "content-type": "text/html; charset=utf-8",
                "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" }
   });

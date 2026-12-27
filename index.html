@@ -928,10 +928,27 @@ function zsSetLayoutRole(role,user){
     });
   }
 }
+
+/* Automatic logout after 2 minutes without activity on the hosted site
+   (Boris, 27. 12. 2026). Started only once /__me confirms a PIN login,
+   so the portable file and static copies never log anyone out. */
+let zsIdleStarted=false;
+function zsStartIdleLogout(){
+  if(zsIdleStarted || location.protocol==="file:") return;
+  zsIdleStarted=true;
+  let timer=null;
+  const reset=()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{ location.href="/__logout"; },120000);
+  };
+  for(const ev of ["pointerdown","pointermove","keydown","touchstart","wheel"])
+    addEventListener(ev,reset,{passive:true});
+  reset();
+}
 zsApplyLayoutRole();
 if(zsLayoutRole!=="admin"){
   fetch("/__me",{headers:{"accept":"application/json"}}).then(r=>{
-    if(r.ok) return r.json().then(d=>zsSetLayoutRole(d&&d.role,d&&d.user));
+    if(r.ok){ zsStartIdleLogout(); return r.json().then(d=>zsSetLayoutRole(d&&d.role,d&&d.user)); }
     if(r.status===401||r.status===403){ zsSetLayoutRole("user"); return; }
     zsSetLayoutRole("admin"); /* no PIN server here: static/local copy */
   }).catch(()=>zsSetLayoutRole("admin"));
