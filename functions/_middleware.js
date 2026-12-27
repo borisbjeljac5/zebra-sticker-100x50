@@ -4,7 +4,10 @@
    Secrets live only in Cloudflare, never in this repository. If SITE_PIN is
    not set, the site stays open. Successful logins are logged (time, user,
    truncated user-agent, no IP) to KV key access-log-v1, capped at 500.
-   Admin-only log page: /__admin. 2FA and QR login stay disabled. */
+   Admin-only log page: /__admin. GET /__me returns {user, role} for the
+   client; only the admin role may change the section layout, so
+   PUT /api/layout is admin-only (users still GET Boris's layout).
+   2FA and QR login stay disabled. */
 
 const COOKIE = "zebra_pin_ok";
 
@@ -200,12 +203,25 @@ function loginPage(error,qrToken) {
   });
 }
 
+function jsonResponse(obj, status) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: { "content-type": "application/json", "cache-control": "no-store" }
+  });
+}
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const pin = env.SITE_PIN;
-  if (!pin) return next(); /* not configured yet: site stays open */
-
   const url = new URL(request.url);
+  if (!pin) { /* not configured yet: site stays open, full (admin) editing */
+    const identity = { user: "Local (admin)", role: "admin" };
+    if (context.data) context.data.identity = identity;
+    if (url.pathname === "/__me" && request.method === "GET")
+      return jsonResponse(identity);
+    return next();
+  }
+
   const expected = await sha256Hex("zebra-pin:" + pin);
 
   if (url.pathname === "/__pin" && request.method === "POST") {
@@ -246,6 +262,17 @@ export async function onRequest(context) {
 
 
   const identity = await identify(request, env, pin, expected);
+  if (url.pathname === "/__me") {
+    if (request.method !== "GET")
+      return jsonResponse({ error: "method not allowed" }, 405);
+    if (!identity) return jsonResponse({ error: "not logged in" }, 401);
+    return jsonResponse({ user: identity.user, role: identity.role });
+  }
+  if (url.pathname === "/api/layout" && request.method === "PUT") {
+    if (!identity) return jsonResponse({ error: "not logged in" }, 401);
+    if (identity.role !== "admin")
+      return jsonResponse({ error: "admin only: layout is read-only for users" }, 403);
+  }
   if (url.pathname === "/__admin" || url.pathname === "/__admin/clear") {
     if (!identity) return loginPage(false);
     if (identity.role !== "admin")
@@ -258,6 +285,9 @@ export async function onRequest(context) {
     if (url.pathname === "/__admin") return adminPage(env);
     return new Response("Method not allowed.", { status: 405 });
   }
-  if (identity) return next();
+  if (identity) {
+    if (context.data) context.data.identity = identity;
+    return next();
+  }
   return loginPage(false);
 }

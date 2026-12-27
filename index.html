@@ -393,6 +393,14 @@ main{position:relative}
 #ctx-menu{position:fixed;z-index:400 !important;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:200px}
 #ctx-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:600}
 #ctx-menu button:hover{background:var(--accent-soft)}
+/* non-admin users: Boris's layout, static/green, no layout editing */
+body.layout-locked #free-workspace,body.layout-locked #grid-snap-btn,
+body.layout-locked #reset-layout,body.layout-locked .block-handle,
+body.layout-locked .group-pick,body.layout-locked .ungroup-btn,
+body.layout-locked [data-t="layoutHint"]{display:none !important}
+body.layout-locked .drag-handle{visibility:hidden}
+body.layout-locked .module-head,
+body.layout-locked .stage-panel .stage-head{cursor:default}
 </style>
 </head>
 <body>
@@ -876,6 +884,43 @@ const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
 const round1 = v=>Math.round(v*10)/10;
 let uid = 1;
 const nextId = ()=>"e"+(uid++)+"_"+Date.now().toString(36);
+
+/* ---- layout editing role ----
+   Hosted site: only Boris's admin PIN may change the section layout;
+   other users get his layout static/green and locked. Until /__me
+   answers, treat the visitor as a non-admin so there is no flash of
+   editable layout. The portable file / desktop app (file://) and any
+   non-hosted copy with no PIN server keep full layout editing. */
+let zsLayoutRole = location.protocol==="file:" ? "admin" : "pending";
+window.__zsCanEditLayout=()=>zsLayoutRole==="admin";
+window.__zsLayoutUnlockHooks=[];
+function zsApplyLayoutRole(){
+  const locked=!window.__zsCanEditLayout();
+  document.body.classList.toggle("layout-locked",locked);
+  if(locked) document.body.classList.remove("free-workspace");
+  document.querySelectorAll(".drag-handle").forEach(h=>{ h.disabled=locked; });
+  document.querySelectorAll(".group-name").forEach(n=>{ n.readOnly=locked; });
+  for(const id of ["free-workspace","reset-layout","grid-snap-btn"]){
+    const b=$(id); if(b) b.disabled=locked;
+  }
+}
+function zsSetLayoutRole(role){
+  zsLayoutRole = role==="admin" ? "admin" : "user";
+  zsApplyLayoutRole();
+  if(zsLayoutRole==="admin"){
+    window.__zsLayoutUnlockHooks.splice(0).forEach(fn=>{
+      try{ fn(); }catch(e){}
+    });
+  }
+}
+zsApplyLayoutRole();
+if(zsLayoutRole!=="admin"){
+  fetch("/__me",{headers:{"accept":"application/json"}}).then(r=>{
+    if(r.ok) return r.json().then(d=>zsSetLayoutRole(d&&d.role));
+    if(r.status===401||r.status===403){ zsSetLayoutRole("user"); return; }
+    zsSetLayoutRole("admin"); /* no PIN server here: static/local copy */
+  }).catch(()=>zsSetLayoutRole("admin"));
+}
 
 /* ---------------- i18n ---------------- */
 const I18N = {
@@ -3165,6 +3210,7 @@ function serializeLayout(){
   return {v:2,zones:zones,collapsed:collapsed};
 }
 function saveLayout(){
+  if(!window.__zsCanEditLayout()) return; /* users: layout never persists */
   try{ localStorage.setItem("zs_layout_v3",JSON.stringify(serializeLayout())); }catch(e){}
 }
 function applyLayout(layout){
@@ -3208,6 +3254,7 @@ function loadLayout(){
   }catch(e){}
 }
 function groupModules(a,b){
+  if(!window.__zsCanEditLayout()) return;
   if(!a||!b||a===b) return;
   const bGroup=b.closest(".module-group");
   if(bGroup){
@@ -3224,6 +3271,7 @@ function groupModules(a,b){
   toast(t("grouped"));
 }
 function setGroupPick(mod){
+  if(mod&&!window.__zsCanEditLayout()) return;
   document.querySelectorAll(".module.pick-source").forEach(m=>m.classList.remove("pick-source"));
   groupPickFrom=mod;
   document.body.classList.toggle("picking-group",!!mod);
@@ -3325,6 +3373,7 @@ function setGroupPick(mod){
   document.querySelector("main").addEventListener("pointerdown",ev=>{
     const handle=ev.target.closest(".drag-handle");
     if(!handle || ev.button>0) return;
+    if(!window.__zsCanEditLayout()) return;
     const item=handle.closest(".module[data-module], .module-group");
     if(!item) return;
     if(groupPickFrom) return; /* a header click is coming to finish grouping */
@@ -3348,7 +3397,7 @@ function setGroupPick(mod){
       return;
     }
     const ungroupBtn=ev.target.closest(".ungroup-btn");
-    if(ungroupBtn){
+    if(ungroupBtn&&window.__zsCanEditLayout()){
       const g=ungroupBtn.closest(".module-group");
       const mods=[...g.querySelectorAll(":scope > .group-body > .module")];
       g.replaceWith(...mods);
@@ -3356,7 +3405,7 @@ function setGroupPick(mod){
       return;
     }
     const pickBtn=ev.target.closest(".group-pick");
-    if(pickBtn){
+    if(pickBtn&&window.__zsCanEditLayout()){
       const mod=pickBtn.closest(".module[data-module]");
       setGroupPick(groupPickFrom===mod?null:mod);
       return;
@@ -3379,7 +3428,7 @@ function setGroupPick(mod){
 
   /* keyboard: Alt+↑/↓ reorder, Alt+←/→ move to the previous/next area */
   document.querySelector("main").addEventListener("keydown",ev=>{
-    if(!ev.altKey) return;
+    if(!ev.altKey||!window.__zsCanEditLayout()) return;
     const handle=ev.target.closest&&ev.target.closest(".drag-handle");
     if(!handle) return;
     const item=handle.closest(".module[data-module], .module-group");
@@ -3402,6 +3451,7 @@ function setGroupPick(mod){
   });
 
   $("reset-layout").addEventListener("click",()=>{
+    if(!window.__zsCanEditLayout()) return;
     if(!confirm("Reset layout?\n\nThis resets the position and size of all UI sections to the original arrangement. Your templates and labels are not affected.")) return;
     if(window.__zsRibbonDetach) window.__zsRibbonDetach();
     setGroupPick(null);
@@ -3605,6 +3655,7 @@ tplSyncLoad();
     return any;
   }
   function enable(){
+    if(!window.__zsCanEditLayout()) return;
     const already=[...document.querySelectorAll(".module")].some(mod=>mod.style.left);
     if(!already&&!applySaved()){
       const mainRect=main.getBoundingClientRect();
@@ -3634,6 +3685,7 @@ tplSyncLoad();
     try{ localStorage.setItem("zs_free","1"); }catch(e){}
   }
   function disable(){
+    if(!window.__zsCanEditLayout()) return;
     saveAll();
     document.body.classList.remove("free-workspace");
     document.querySelectorAll(".module").forEach(mod=>{
@@ -3648,8 +3700,16 @@ tplSyncLoad();
     document.body.classList.contains("free-workspace")?disable():enable();
   });
   try{
-    if(localStorage.getItem("zs_free")!=="0") setTimeout(enable,50);
-    else setTimeout(()=>{ applySaved(); },50);
+    const start=()=>{
+      if(localStorage.getItem("zs_free")==="0") setTimeout(()=>{ applySaved(); },50);
+      else setTimeout(enable,50);
+    };
+    if(window.__zsCanEditLayout()) start();
+    else{
+      /* locked: show Boris's saved positions statically, unlock for admin */
+      setTimeout(()=>{ applySaved(); },50);
+      window.__zsLayoutUnlockHooks.push(start);
+    }
   }catch(e){}
 })();
 
@@ -3852,12 +3912,13 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
   let snap=true;
   try{ snap=localStorage.getItem("zs_grid_snap")!=="0"; }catch(e){}
   function sync(){ btn.textContent="▦ Grid snap: "+(snap?"on":"off"); }
-  btn.addEventListener("click",()=>{ snap=!snap;
+  btn.addEventListener("click",()=>{ if(!window.__zsCanEditLayout()) return; snap=!snap;
     try{ localStorage.setItem("zs_grid_snap",snap?"1":"0"); }catch(e){} sync(); });
   $("free-workspace").after(btn); sync();
   window.__zsGridSnap=()=>snap;
   const selected=new Set();
   document.addEventListener("pointerdown",e=>{
+    if(!window.__zsCanEditLayout()) return;
     if(!document.body.classList.contains("free-workspace")) return;
     const head=e.target.closest(".module-head");
     if(!head) return;
@@ -3909,6 +3970,7 @@ fetch("/api/designs").then(r=>r.ok?r.json():null).then(remote=>{
       h.type="button"; h.className="block-handle"; h.dataset.dir=d;
       h.title="Resize block";
       h.addEventListener("pointerdown",e=>{
+        if(!window.__zsCanEditLayout()) return;
         if(!document.body.classList.contains("free-workspace")) return;
         e.preventDefault(); e.stopPropagation();
         const snap=window.__zsGridSnap?window.__zsGridSnap():true;
@@ -4359,8 +4421,9 @@ document.addEventListener("pointerdown",e=>{
   setInterval(()=>{
     const cur=JSON.stringify(snap());
     if(cur!==last){ last=cur;
-      fetch("/api/layout",{method:"PUT",headers:{"content-type":"application/json"},
-        body:JSON.stringify({layout:snap()})}).catch(()=>{});
+      if(window.__zsCanEditLayout())
+        fetch("/api/layout",{method:"PUT",headers:{"content-type":"application/json"},
+          body:JSON.stringify({layout:snap()})}).catch(()=>{});
     }
   },4000);
 })();

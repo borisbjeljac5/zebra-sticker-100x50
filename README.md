@@ -115,7 +115,11 @@ Optional extra users: set a `SITE_PINS` secret with a JSON object mapping
 name to PIN, e.g. `{"Ana":"1234","Marko":"5678"}`. Each successful login
 (time, user, browser; no IP) is logged to KV, capped at 500 entries; the
 admin PIN can view counts and recent logins at `/__admin` and clear the log
-there. Other users get 403 on that page.
+there. Other users get 403 on that page. Only the admin PIN can change the
+section layout: other users get Boris's synced layout in static (green,
+locked) mode with no drag/resize handles, and the layout sync endpoint
+rejects their writes with 403. The portable file / desktop app (no server)
+keeps full layout editing.
 
 ## Repository layout
 
