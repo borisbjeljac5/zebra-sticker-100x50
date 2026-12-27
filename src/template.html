@@ -51,6 +51,10 @@ body.dark.scheme-red{--accent-soft:#331714;--accent-dark:#f0a49a}
 body.dark .stage-scroll{background:radial-gradient(circle,#33414c 1px,transparent 1px) 0 0/18px 18px,#121a20}
 body.dark .mini-btn:hover{background:#232f38}
 body.dark .tpl:hover{border-color:var(--accent);background:var(--accent-soft)}
+.tpl.selected{border:2px solid var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent-soft),0 0 10px var(--accent);padding:7px}
+.tpl.selected .name{color:var(--accent-dark)}
+.tpl .tpl-check{position:absolute;top:4px;left:6px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;border-radius:50%;width:17px;height:17px;line-height:17px;text-align:center;z-index:2}
+.tpl-hidden-row.selected{border:2px solid var(--accent);background:var(--accent-soft);opacity:1}
 body.dark .group-head{border-bottom-color:var(--line)}
 body.dark .group-name:hover,body.dark .group-name:focus{border-color:var(--line)}
 .tpl-grid.list{grid-template-columns:1fr}
@@ -146,7 +150,9 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 
 
 /* movable, groupable blocks */
-.layout-bar{max-width:calc(100vw - 32px);margin:12px auto 12px;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.layout-bar{max-width:calc(100vw - 32px);margin:12px auto 12px;padding:0 16px;display:flex;gap:8px;align-items:center;flex-wrap:nowrap;color:var(--muted);font-size:12.5px;overflow:hidden}
+.layout-bar [data-t="layoutHint"]{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layout-bar .btn{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 8px;font-size:12px}
 .layout-bar #canvas-rot-btn{margin-left:auto}
 main{padding-top:10px}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -228,6 +234,7 @@ body.dragging-module .drop-zone:empty::after{content:attr(data-drop-label);
   outline-offset:1px;box-shadow:0 0 16px 4px var(--accent)}
 .drag-ghost{position:fixed;z-index:500;pointer-events:none;opacity:.88;margin:0;
   box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.drag-ghost .drag-count{position:absolute;top:-10px;right:-8px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:9px;box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap}
 .el-item.group-head{cursor:grab}
 .el-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
 .el-tools{position:absolute;display:flex;gap:2px;pointer-events:auto;transform:translate(-50%,-100%);
@@ -1476,7 +1483,7 @@ function applyTemplateItem(item){
   }catch(e){}
   setSelection(state.elements.length?[state.elements[0].id]:[]);
   if(!made.groups) state.groups={}; normalizeGroups();
-  commit(); syncAll();
+  commit(); syncAll(); buildTemplates();
   const ta=$("p-text"); if(sel()&&sel().type==="text"){ ta.focus(); ta.select(); }
 }
 function currentDesign(){
@@ -1553,6 +1560,7 @@ function saveAsTemplate(existingId){
   const id="u:"+Date.now();
   store.user.push({id:id,name:name,design:currentDesign()});
   editingTplId=id; currentTplId=id;
+  try{ localStorage.setItem("zs_current_tpl",id); }catch(e){}
   tplSave(store); buildTemplates(); toast(name);
 }
 /* Right-click "Save changes": replace that template directly, no
@@ -1598,6 +1606,8 @@ function tplContextMenu(ev,item){
     if(item.id.startsWith("u:")) store.user=store.user.filter(x=>x.id!==item.id);
     else { if(!store.deleted.includes(item.id)) store.deleted.push(item.id);
       if(store.overrides) delete store.overrides[item.id]; }
+    if(currentTplId===item.id){ currentTplId=null; editingTplId=null;
+      try{ localStorage.removeItem("zs_current_tpl"); }catch(e){} }
     tplSave(store); buildTemplates();
   });
   document.body.appendChild(menu);
@@ -1607,14 +1617,20 @@ function renderTemplates(box,items){
   box.innerHTML="";
   box.classList.toggle("list",!!tplStore().listView);
   for(const item of items){
-    const b=document.createElement("button"); b.type="button"; b.className="tpl";
+    const b=document.createElement("button"); b.type="button";
+    const isCurrent=item.id===currentTplId;
+    b.className="tpl"+(isCurrent?" selected":"");
     b.draggable=true; b.dataset.tplId=item.id;
+    b.setAttribute("aria-pressed",isCurrent?"true":"false");
+    if(isCurrent) b.title="Current template";
     const thumb=document.createElement("div"); thumb.className="thumb";
     for(const [x,y,w,h] of item.bars){ const i=document.createElement("i");
       i.style.left=x+"%"; i.style.top=(y/34*100)+"%"; i.style.width=w+"%"; i.style.height=Math.max(2,h/34*100)+"%";
       if(h<=5) i.className="light"; thumb.appendChild(i); }
     const n=document.createElement("div"); n.className="name"; n.textContent=item.name;
     b.append(thumb,n);
+    if(isCurrent){ const chk=document.createElement("span"); chk.className="tpl-check";
+      chk.textContent="✓"; b.appendChild(chk); }
     if(zsLayoutRole==="admin"){
       const eye=document.createElement("span"); eye.className="tpl-eye";
       eye.textContent="👁"; eye.title="Hide template (admin only)";
@@ -1652,7 +1668,8 @@ function buildTemplates(){
     list.innerHTML='<p class="hint">No hidden templates. Right-click a template → Hide, or use its 👁.</p>';
   }
   for(const item of hidden){
-    const row=document.createElement("div"); row.className="tpl-hidden-row";
+    const row=document.createElement("div");
+    row.className="tpl-hidden-row"+(item.id===currentTplId?" selected":"");
     const nm=document.createElement("span"); nm.className="t";
     nm.textContent="🙈 "+item.name;
     const un=document.createElement("button"); un.type="button";
@@ -2129,98 +2146,122 @@ function renderElList(){
     toast("Layer moved: "+moved.name);
   };
   const subgroupMembers=gid=>state.elements.filter(e=>e.group===gid);
-  /* move whole subgroup to a layer, optionally beside an element (panel
-     above = higher in the stack); members stay together, order kept */
-  const moveSubgroup=(gid,targetLayerId,nearElId,above)=>{
-    const g=state.groups[gid]; if(!g||!targetLayerId) return;
-    const members=subgroupMembers(gid); if(!members.length) return;
-    const L=state.layers.find(x=>x.id===targetLayerId);
-    state.elements=state.elements.filter(e=>e.group!==gid);
-    members.forEach(e=>e.layerId=targetLayerId);
-    g.layerId=targetLayerId;
-    let at=state.elements.length;
-    if(nearElId){
-      const ti=state.elements.findIndex(e=>e.id===nearElId);
-      if(ti>=0) at=above?ti+1:ti;
+  /* Which elements a drag moves, as one set in stack order. Dragging a
+     selected element (or a fully-selected subgroup) when several are
+     selected moves the whole selection together; dragging something
+     outside the selection moves just it / just its subgroup. */
+  const dragIds=d=>{
+    if(!d||d.kind==="layer") return [];
+    if(d.kind==="subgroup"){
+      const members=subgroupMembers(d.id);
+      if(members.length&&members.every(m=>selectedIds.has(m.id))&&
+         selectedIds.size>members.length)
+        return state.elements.filter(e=>selectedIds.has(e.id)).map(e=>e.id);
+      return members.map(m=>m.id);
     }
-    state.elements.splice(at,0,...members);
+    if(selectedIds.has(d.id)&&selectedIds.size>1)
+      return state.elements.filter(e=>selectedIds.has(e.id)).map(e=>e.id);
+    return [d.id];
+  };
+  /* Move a set of elements as one contiguous block, relative order
+     kept. Whole subgroups inside the set stay subgroups (their record
+     follows to the new layer); partial subgroups' elements leave the
+     subgroup. opts: {layerId, joinGroupId, nearElId, above, label} */
+  const moveElementsAsSet=(d,ids,opts)=>{
+    const idSet=new Set(ids);
+    const moving=state.elements.filter(e=>idSet.has(e.id));
+    if(!moving.length) return false;
+    if(opts.nearElId&&idSet.has(opts.nearElId)) return false;
+    const layerId=opts.layerId;
+    const L=state.layers.find(x=>x.id===layerId);
+    if(!L) return false;
+    const preserved=new Set();
+    for(const el of moving){
+      if(!el.group||preserved.has(el.group)) continue;
+      const mem=subgroupMembers(el.group);
+      if(mem.length&&mem.every(m=>idSet.has(m.id))) preserved.add(el.group);
+    }
+    /* dropping a set that is already entirely in the target subgroup */
+    if(opts.joinGroupId&&moving.every(e=>e.group===opts.joinGroupId)) return false;
+    state.elements=state.elements.filter(e=>!idSet.has(e.id));
+    for(const el of moving){
+      el.layerId=layerId;
+      if(el.group&&preserved.has(el.group)){
+        if(state.groups[el.group]) state.groups[el.group].layerId=layerId;
+      }else el.group=opts.joinGroupId||null;
+    }
+    let at=state.elements.length;
+    if(opts.nearElId){
+      const ti=state.elements.findIndex(e=>e.id===opts.nearElId);
+      if(ti>=0) at=opts.above?ti+1:ti;
+    }else if(opts.joinGroupId){
+      const idxs=state.elements.map((e,i)=>e.group===opts.joinGroupId?i:-1)
+        .filter(i=>i>=0);
+      if(idxs.length) at=Math.max(...idxs)+1;
+    }else{
+      const idxs=state.elements.map((e,i)=>e.layerId===layerId?i:-1)
+        .filter(i=>i>=0);
+      if(idxs.length) at=Math.max(...idxs)+1;
+    }
+    state.elements.splice(at,0,...moving);
     restackByLayer();
-    if(L) L.collapsed=false;
-    commit(true); renderElList(); drawPreview();
-    toast("Subgroup "+(g.name||"")+" moved to "+(L?L.name:"layer"));
-  };
-  const joinSubgroup=(el,gid)=>{
-    const g=state.groups[gid]; if(!g) return;
-    const members=subgroupMembers(gid).filter(e=>e.id!==el.id);
-    state.elements=state.elements.filter(e=>e.id!==el.id);
-    el.group=gid; el.layerId=g.layerId;
-    const top=members.length?Math.max(...members.map(e=>state.elements.indexOf(e))):state.elements.length-1;
-    state.elements.splice(top+1,0,el);
-    restackByLayer(); g.collapsed=false;
-    commit(true); renderElList(); drawPreview();
-    toast("Moved into subgroup "+(g.name||""));
-  };
-
-  const moveElementToLayer=(el,L)=>{
-    if(!el||!L) return;
-    if(el.layerId===L.id&&!el.group){ L.collapsed=false; renderElList(); return; }
-    /* dropping on a layer row takes the element out of any subgroup */
-    el.layerId=L.id; el.group=null; L.collapsed=false;
-    restackByLayer();
-    commit(true); renderElList(); drawPreview();
-    toast("Moved to "+L.name);
-  };
-  const moveElementBeside=(dragId,targetEl,above)=>{
-    if(!dragId||!targetEl||dragId===targetEl.id) return;
-    const from=state.elements.findIndex(e=>e.id===dragId);
-    if(from<0) return;
-    const [moved]=state.elements.splice(from,1);
-    moved.layerId=targetEl.layerId; /* joins its layer and subgroup;
-      onto an ungrouped element it leaves its subgroup */
-    moved.group=targetEl.group||null;
-    const ti=state.elements.findIndex(e=>e.id===targetEl.id);
-    state.elements.splice(above?ti+1:ti,0,moved);
-    const L=state.layers.find(x=>x.id===targetEl.layerId);
-    if(L) L.collapsed=false;
-    commit(true); renderElList(); drawPreview();
+    L.collapsed=false;
+    if(opts.joinGroupId&&state.groups[opts.joinGroupId])
+      state.groups[opts.joinGroupId].collapsed=false;
+    setSelection(moving.map(e=>e.id),
+      d.kind==="element"?d.id:moving[moving.length-1].id);
+    commit(true); renderElList(); syncProps(); drawPreview();
+    toast(opts.label||("Moved "+moving.length+
+      (moving.length===1?" element":" elements")+" to "+L.name));
+    return true;
   };
   /* one drop decision for every drag kind and target kind; target is
      {kind:"layer"|"element"|"group", layerId, elId, groupId, above} */
   const handleLayerDrop=(d,target)=>{
     if(!canEditLayers||zsLayoutRole!=="admin") return false;
     if(!d||!target) return false;
+    if(d.kind==="layer"){
+      const layerId=target.kind==="layer"?target.layerId:
+        target.kind==="group"?(state.groups[target.groupId]||{}).layerId:
+        (state.elements.find(x=>x.id===target.elId)||{}).layerId;
+      if(!layerId) return false;
+      moveLayer(d.id,layerId,target.above); return true;
+    }
+    const ids=dragIds(d);
+    if(!ids.length) return false;
+    const n=ids.length;
     if(target.kind==="layer"){
       const L=state.layers.find(x=>x.id===target.layerId);
       if(!L) return false;
-      if(d.kind==="layer"){ moveLayer(d.id,L.id,target.above); return true; }
-      if(d.kind==="subgroup"){ moveSubgroup(d.id,L.id); return true; }
-      const el=state.elements.find(x=>x.id===d.id);
-      if(el){ moveElementToLayer(el,L); return true; }
-      return false;
+      return moveElementsAsSet(d,ids,{layerId:L.id,
+        label:d.kind==="subgroup"&&n===subgroupMembers(d.id).length?
+          "Subgroup "+((state.groups[d.id]||{}).name||"")+" moved to "+L.name:
+          "Moved "+n+(n===1?" element":" elements")+" to "+L.name});
     }
     if(target.kind==="group"){
       const g=state.groups[target.groupId]; if(!g) return false;
       const members=subgroupMembers(target.groupId);
-      if(d.kind==="layer"){ moveLayer(d.id,g.layerId,target.above); return true; }
-      if(d.kind==="subgroup"){
-        if(d.id===target.groupId||!members.length) return false;
-        moveSubgroup(d.id,g.layerId,members[members.length-1].id,target.above);
-        return true;
+      if(d.kind==="subgroup"&&ids.length===subgroupMembers(d.id).length){
+        /* a lone subgroup dropped on another subgroup goes beside it,
+           staying a subgroup (existing behaviour) */
+        if(!members.length) return false;
+        return moveElementsAsSet(d,ids,{layerId:g.layerId,
+          nearElId:members[members.length-1].id,above:target.above,
+          label:"Subgroup "+((state.groups[d.id]||{}).name||"")+
+            " moved to "+(state.layers.find(x=>x.id===g.layerId)||{}).name});
       }
-      const el=state.elements.find(x=>x.id===d.id);
-      if(el&&el.group!==target.groupId){
-        const L=state.layers.find(x=>x.id===g.layerId);
-        if(L) L.collapsed=false;
-        joinSubgroup(el,target.groupId); return true;
-      }
-      return false;
+      return moveElementsAsSet(d,ids,{layerId:g.layerId,
+        joinGroupId:target.groupId,
+        label:"Moved "+n+(n===1?" element":" elements")+
+          " into subgroup "+(g.name||"")});
     }
     if(target.kind==="element"){
       const el=state.elements.find(x=>x.id===target.elId);
       if(!el) return false;
-      if(d.kind==="layer"){ moveLayer(d.id,el.layerId,target.above); return true; }
-      if(d.kind==="subgroup"){ moveSubgroup(d.id,el.layerId,el.id,target.above); return true; }
-      moveElementBeside(d.id,el,target.above); return true;
+      return moveElementsAsSet(d,ids,{layerId:el.layerId,
+        joinGroupId:el.group||null,nearElId:el.id,above:target.above,
+        label:"Moved "+n+(n===1?" element":" elements")+" to "+
+          (state.layers.find(x=>x.id===el.layerId)||{}).name});
     }
     return false;
   };
@@ -2232,6 +2273,8 @@ function renderElList(){
     if(ev.button!==undefined&&ev.button>0) return;
     if(ev.target.closest(".lock-ic,.eye,.grp-btn")) return;
     const startX=ev.clientX,startY=ev.clientY;
+    const ids=dragIds(d), count=ids.length;
+    const countSuffix=count>1?" ("+count+" elements)":"";
     let active=false,ghost=null,target=null;
     const scroller=box.closest(".module-body");
     const targetAt=(x,y)=>{
@@ -2264,14 +2307,14 @@ function renderElList(){
       if(t.kind==="layer"&&d.kind!=="layer"){
         const L=state.layers.find(x=>x.id===t.layerId);
         node.classList.add("drop");
-        node.dataset.dropLabel=(d.kind==="subgroup"?"subgroup into ":"into ")+(L?L.name:"layer");
+        node.dataset.dropLabel=(d.kind==="subgroup"&&count<=subgroupMembers(d.id).length?"subgroup into ":"into ")+(L?L.name:"layer")+countSuffix;
       }else if(t.kind==="group"&&d.kind==="element"){
         const g=state.groups[t.groupId];
         node.classList.add("drop");
-        node.dataset.dropLabel="into "+((g&&g.name)||"subgroup");
+        node.dataset.dropLabel="into "+((g&&g.name)||"subgroup")+countSuffix;
       }else{
         node.classList.add(t.above?"drop-above":"drop-below");
-        node.dataset.dropLabel=t.above?"▲ drop above":"▼ drop below";
+        node.dataset.dropLabel=(t.above?"▲ drop above":"▼ drop below")+countSuffix;
       }
     };
     const move=e2=>{
@@ -2280,9 +2323,14 @@ function renderElList(){
         active=true;
         window.__zsDrag=d;
         source.classList.add("dragging");
+        if(count>1) box.querySelectorAll(".el-item[data-el-id]").forEach(n=>{
+          if(ids.includes(n.dataset.elId)) n.classList.add("dragging"); });
         ghost=source.cloneNode(true);
         ghost.classList.add("drag-ghost"); ghost.classList.remove("dragging");
         ghost.style.width=source.offsetWidth+"px";
+        if(count>1){ const badge=document.createElement("span");
+          badge.className="drag-count";
+          badge.textContent=count+" elements"; ghost.appendChild(badge); }
         document.body.appendChild(ghost);
       }
       e2.preventDefault();
@@ -2302,6 +2350,7 @@ function renderElList(){
       document.removeEventListener("pointercancel",up);
       if(ghost) ghost.remove();
       source.classList.remove("dragging");
+      box.querySelectorAll(".dragging").forEach(n=>n.classList.remove("dragging"));
       clearInd();
       window.__zsDrag=null;
       if(active){
