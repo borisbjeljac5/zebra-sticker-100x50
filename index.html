@@ -413,6 +413,13 @@ body.layout-locked [data-t="layoutHint"]{display:none !important}
 body.layout-locked .drag-handle{display:none !important}
 body.layout-locked .module-head,
 body.layout-locked .stage-panel .stage-head{cursor:default}
+/* non-admin users: Layers panel read-only (select + pop-out only) */
+body.layers-readonly #add-layer,body.layers-readonly #group-els,
+body.layers-readonly #ungroup-els,body.layers-readonly #ov-lock,
+body.layers-readonly #ov-group,body.layers-readonly #ov-link,
+body.layers-readonly #mod-elements .hint{display:none !important}
+body.layers-readonly .layer-row .eye,body.layers-readonly .layer-row .lock-ic,
+body.layers-readonly .el-item .lock-ic,body.layers-readonly .el-item .grp-btn{cursor:default}
 /* Layers pop-out: separate floating window holding the real Layers section */
 .layers-float{position:fixed;z-index:300;width:380px;height:560px;min-width:260px;min-height:220px;
   max-width:96vw;max-height:94vh;resize:both;overflow:hidden;display:flex;flex-direction:column;
@@ -935,10 +942,12 @@ window.__zsRoleReady = zsLayoutRole==="admin"
   ? Promise.resolve("admin")
   : new Promise(r=>{ zsRoleResolve=r; });
 window.__zsCanEditLayout=()=>zsLayoutRole==="admin";
+window.__zsCanEditLayers=()=>zsLayoutRole==="admin"; /* layer editing: admin only, pending = locked */
 window.__zsLayoutUnlockHooks=[];
 function zsApplyLayoutRole(){
   const locked=!window.__zsCanEditLayout();
   document.body.classList.toggle("layout-locked",locked);
+  document.body.classList.toggle("layers-readonly",locked);
   if(locked) document.body.classList.remove("free-workspace");
   document.querySelectorAll(".drag-handle").forEach(h=>{ h.disabled=locked; });
   document.querySelectorAll(".group-name").forEach(n=>{ n.readOnly=locked; });
@@ -958,6 +967,7 @@ function zsSetLayoutRole(role,user){
   }catch(e){}
   const cp=$("change-pin-btn"); if(cp) cp.hidden = zsLayoutRole!=="user"; const ul=$("user-label"); if(ul){ if(user){ ul.textContent="👤 "+user; ul.hidden=false; } else ul.hidden=true; }
   zsApplyLayoutRole();
+  try{ renderElList(); syncProps(); }catch(e){}
   if(zsLayoutRole==="admin"){
     window.__zsLayoutUnlockHooks.splice(0).forEach(fn=>{
       try{ fn(); }catch(e){}
@@ -2092,6 +2102,7 @@ function updateStatus(){
    Click a layer row to make it active, double-click it to expand/collapse.
    Drag an element onto a layer row to move it into that layer. */
 function renderElList(){
+  const canEditLayers=zsLayoutRole==="admin";
   normalizeLayers();
   pruneSelection();
   if(!state.layers.some(L=>L.id===window.__zsActiveLayer))
@@ -2188,6 +2199,7 @@ function renderElList(){
   /* one drop decision for every drag kind and target kind; target is
      {kind:"layer"|"element"|"group", layerId, elId, groupId, above} */
   const handleLayerDrop=(d,target)=>{
+    if(!canEditLayers||zsLayoutRole!=="admin") return false;
     if(!d||!target) return false;
     if(target.kind==="layer"){
       const L=state.layers.find(x=>x.id===target.layerId);
@@ -2228,6 +2240,7 @@ function renderElList(){
      <button> rows does not reliably start in Firefox, which is why
      dragging into a new empty layer appeared to do nothing. */
   const startPointerDrag=(ev,d,source)=>{
+    if(zsLayoutRole!=="admin") return; /* no layer dragging for users */
     if(ev.button!==undefined&&ev.button>0) return;
     if(ev.target.closest(".lock-ic,.eye,.grp-btn")) return;
     const startX=ev.clientX,startY=ev.clientY;
@@ -2335,12 +2348,13 @@ function renderElList(){
     const grp=groupOf(el);
     lock.title=(L&&L.locked)?"Locked by its layer":(grp&&grp.locked)?"Locked by its subgroup":"Lock / unlock position";
     lock.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       if(L&&L.locked){ toast("Unlock the layer first: "+L.name); return; }
       if(grp&&grp.locked){ toast("Unlock the subgroup first: "+(grp.name||"")); return; }
       el.locked=!el.locked;
       saveTplLocks(); commit(); renderElList(); drawPreview(); });
     const eye=document.createElement("span"); eye.textContent=el.hidden?"🙈":"👁"; eye.title="Show / hide";
-    eye.addEventListener("click",ev=>{ ev.stopPropagation(); el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
+    eye.addEventListener("click",ev=>{ ev.stopPropagation(); if(zsLayoutRole!=="admin") return; el.hidden=!el.hidden; commit(); renderElList(); drawPreview(); });
     b.append(kind,tx,lock,eye);
     b.addEventListener("click",ev=>{
       /* already the sole selection: keep this node so dblclick rename can fire */
@@ -2358,6 +2372,7 @@ function renderElList(){
       renderElList(); syncProps(); drawPreview();
     });
     b.addEventListener("dblclick",()=>{
+      if(zsLayoutRole!=="admin") return;
       const name=prompt("Element name",el.name||elLabel(el));
       if(name!==null){ el.name=name.trim(); commit(true); renderElList(); }
     });
@@ -2380,29 +2395,33 @@ function renderElList(){
     head.title="Subgroup in "+L.name+". Click: select. Double-click: expand / collapse. Drag: move subgroup (drop on a layer to move it there). Drop elements here to add them. Right-click: options";
     const arrow=document.createElement("span"); arrow.className="grp-btn"; arrow.textContent=g.collapsed?"▸":"▾";
     arrow.title=g.collapsed?"Expand subgroup":"Collapse subgroup";
-    arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; commit(); renderElList(); });
+    arrow.addEventListener("click",ev=>{ ev.stopPropagation(); g.collapsed=!g.collapsed; if(zsLayoutRole==="admin") commit(); renderElList(); });
     const gt=document.createElement("span"); gt.className="t";
     gt.textContent="⊞ "+(g.name||"Subgroup")+" ("+members.length+")";
     if(g.hidden) gt.style.opacity=".45";
     const glock=document.createElement("span"); glock.className="lock-ic";
     glock.textContent=g.locked?"🔒":"🔓"; glock.title=g.locked?"Unlock subgroup":"Lock subgroup";
     glock.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       g.locked=!g.locked; commit(true); renderElList(); drawPreview(); });
     const geye=document.createElement("span"); geye.className="grp-btn";
     geye.textContent=g.hidden?"🙈":"👁"; geye.title=g.hidden?"Show subgroup":"Hide subgroup";
     geye.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       g.hidden=!g.hidden; commit(true); renderElList(); drawPreview(); });
     const gpen=document.createElement("span"); gpen.className="grp-btn";
     gpen.textContent="✏️"; gpen.title="Rename subgroup";
     gpen.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       const name=prompt("Subgroup name",g.name||"Subgroup");
       if(name!==null&&name.trim()){ g.name=name.trim(); commit(true); renderElList(); } });
     const gun=document.createElement("span"); gun.className="grp-btn";
     gun.textContent="⊟"; gun.title="Ungroup subgroup (elements stay in "+L.name+")";
     gun.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       members.forEach(m=>m.group=null); delete state.groups[gid];
       commit(true); renderElList(); drawPreview(); toast("Subgroup ungrouped"); });
-    head.append(arrow,gt,gpen,gun,glock,geye);
+    head.append(arrow,gt,...(canEditLayers?[gpen,gun]:[]),glock,geye);
     head.addEventListener("click",ev=>{
       const ids=members.map(m=>m.id);
       /* already exactly this subgroup: keep node so dblclick can fire */
@@ -2415,7 +2434,7 @@ function renderElList(){
     });
     head.addEventListener("dblclick",ev=>{
       ev.preventDefault();
-      g.collapsed=!g.collapsed; commit(); renderElList();
+      g.collapsed=!g.collapsed; if(zsLayoutRole==="admin") commit(); renderElList();
     });
     head.addEventListener("pointerdown",ev=>startPointerDrag(ev,{kind:"subgroup",id:gid},head));
     box.appendChild(head);
@@ -2437,10 +2456,12 @@ function renderElList(){
     const eye=document.createElement("span"); eye.className="eye";
     eye.textContent=L.hidden?"🙈":"👁"; eye.title=L.hidden?"Show layer":"Hide layer";
     eye.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       L.hidden=!L.hidden; commit(true); renderElList(); drawPreview(); });
     const lock=document.createElement("span"); lock.className="lock-ic";
     lock.textContent=L.locked?"🔒":"🔓"; lock.title=L.locked?"Unlock layer":"Lock layer";
     lock.addEventListener("click",ev=>{ ev.stopPropagation();
+      if(zsLayoutRole!=="admin") return;
       L.locked=!L.locked; commit(true); renderElList(); drawPreview(); });
     const name=document.createElement("span"); name.className="t";
     name.textContent=L.name;
@@ -2465,7 +2486,7 @@ function renderElList(){
     });
     row.addEventListener("dblclick",ev=>{
       ev.preventDefault();
-      L.collapsed=!L.collapsed; commit(); renderElList();
+      L.collapsed=!L.collapsed; if(zsLayoutRole==="admin") commit(); renderElList();
     });
     row.addEventListener("pointerdown",ev=>startPointerDrag(ev,{kind:"layer",id:L.id},row));
     box.appendChild(row);
@@ -2474,7 +2495,7 @@ function renderElList(){
       const empty=document.createElement("div");
       empty.className="layer-empty";
       empty.dataset.layerId=L.id;
-      empty.textContent="Empty layer — drop elements or subgroups here";
+      empty.textContent=canEditLayers?"Empty layer — drop elements or subgroups here":"Empty layer";
       box.appendChild(empty);
     }
     const seenGroups=new Set();
@@ -2490,8 +2511,8 @@ function renderElList(){
     });
   });
   if(scroller&&keepScroll) scroller.scrollTop=keepScroll;
-  $("group-els").disabled=selEls().length<2;
-  $("ungroup-els").disabled=!selEls().some(e=>e.group);
+  $("group-els").disabled=!canEditLayers||selEls().length<2;
+  $("ungroup-els").disabled=!canEditLayers||!selEls().some(e=>e.group);
 }
 
 
@@ -2554,6 +2575,7 @@ function syncProps(){
   document.querySelectorAll("#symbols button,[data-var]").forEach(b=>b.disabled=!isText);
   document.querySelectorAll("#p-x,#p-y,#p-w,#p-h,#p-rotation,#dup-el,#del-el,#up-el,#down-el,#centre-h,#centre-v")
     .forEach(n=>n.disabled=!el);
+  $("up-el").disabled=$("down-el").disabled=!el||zsLayoutRole!=="admin";
   if(!el) return;
   if(isText){
     if(document.activeElement!==$("p-text")) $("p-text").value=el.text;
@@ -2719,6 +2741,7 @@ $("del-el").addEventListener("click",()=>{
   commit(true); syncAll();
 });
 $("group-els").addEventListener("click",()=>{
+  if(zsLayoutRole!=="admin") return;
   const els=selEls(); if(els.length<2) return;
   if(!state.groups) state.groups={};
   const gid="g"+nextId();
@@ -2742,6 +2765,7 @@ $("group-els").addEventListener("click",()=>{
   toast("Grouped "+els.length+" elements into subgroup"+(movedLayers&&L?" in "+L.name:""));
 });
 $("ungroup-els").addEventListener("click",()=>{
+  if(zsLayoutRole!=="admin") return;
   const els=selEls().filter(e=>e.group); if(!els.length) return;
   const gids=new Set(els.map(e=>e.group));
   els.forEach(e=>e.group=null);
@@ -2750,6 +2774,7 @@ $("ungroup-els").addEventListener("click",()=>{
   commit(true); renderElList(); drawPreview();
 });
 function moveLayer(dir){
+  if(zsLayoutRole!=="admin") return; /* Forward/Backward reorder: admin only */
   const i=state.elements.findIndex(e=>e.id===selectedId); if(i<0) return;
   const j=i+dir; if(j<0||j>=state.elements.length) return;
   [state.elements[i],state.elements[j]]=[state.elements[j],state.elements[i]];
@@ -3131,6 +3156,7 @@ function positionOverlay(){
 }
 $("ov-delete").addEventListener("click",()=>{ if(sel()) $("del-el").click(); });
 $("ov-lock").addEventListener("click",()=>{
+  if(zsLayoutRole!=="admin") return;
   const els=selEls(); if(!els.length) return;
   if(els.some(e=>layerOf(e)&&layerOf(e).locked)){ toast("Unlock the layer first"); return; }
   const lock=!els.every(e=>e.locked);
@@ -3195,6 +3221,7 @@ document.addEventListener("keydown",ev=>{
   }
   if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="g"){
     ev.preventDefault();
+    if(zsLayoutRole!=="admin") return;
     $(ev.shiftKey?"ungroup-els":"group-els").click(); return;
   }
   const el=sel(); if(!el) return;
@@ -4565,6 +4592,7 @@ setInterval(()=>{
   }
   $("active-layer").addEventListener("change",e=>{ window.__zsActiveLayer=e.target.value; renderElList(); });
   $("add-layer").addEventListener("click",()=>{
+    if(zsLayoutRole!=="admin") return;
     ensureLayers();
     const used=new Set(state.layers.map(x=>x.name));
     let n=state.layers.length+1; while(used.has("Layer "+n)) n++;
@@ -4579,7 +4607,9 @@ setInterval(()=>{
   setInterval(()=>{ syncLayerBar(); },800);
   /* right-click layer bar: rename/hide/lock/delete layer */
   bar.addEventListener("contextmenu",e=>{
-    e.preventDefault(); ensureLayers();
+    e.preventDefault();
+    if(zsLayoutRole!=="admin") return; /* no layer menu for users */
+    ensureLayers();
     const id=$("active-layer").value;
     const L=state.layers.find(x=>x.id===id); if(!L) return;
     document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
@@ -4623,6 +4653,7 @@ document.addEventListener("contextmenu",e=>{
   const item=e.target.closest("#el-list .el-item");
   if(!row&&!item) return;
   e.preventDefault(); e.stopPropagation();
+  if(zsLayoutRole!=="admin") return; /* Layers panel read-only for users */
   document.querySelectorAll("#ctx-menu").forEach(m=>m.remove());
   const menu=document.createElement("div"); menu.id="ctx-menu";
   let items=[];
