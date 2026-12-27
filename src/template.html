@@ -142,7 +142,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 
 /* movable, groupable blocks */
 .layout-bar{max-width:calc(100vw - 32px);margin:12px auto 12px;padding:0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
-.layout-bar .btn{margin-left:auto}
+.layout-bar #canvas-rot-btn{margin-left:auto}
 main{padding-top:10px}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
 .drop-zone{display:flex;flex-direction:column;gap:14px;min-height:8px;border-radius:var(--radius)}
@@ -432,9 +432,9 @@ body.layout-locked .stage-panel .stage-head{cursor:default}
 
 <div class="layout-bar">
   <span data-t="layoutHint">Drag ⠿ to move blocks between columns or under the preview. Drop a block onto the centre of another to group them into one block.</span>
-  <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="orient-toggle" type="button" title="Print orientation for this computer">🔄 Orientation: Rotated other way</button>
   <button class="btn small" id="free-workspace" type="button">🧩 Free workspace</button>
+  <button class="btn small" id="canvas-rot-btn" type="button" title="Rotate the design view 90 degrees for vertical labels">⤾ Rotate canvas</button>
   <button class="btn small" id="outlines-btn" type="button" title="Show or hide element outlines (never prints)">▭ Outlines: on</button>
   <button class="btn small" id="help-btn" type="button" title="Printing on the ZD220 — setup and tips">💡?</button>
   <button class="btn small" id="reset-layout" type="button">↺ <span data-t="resetLayout">Reset layout</span></button>
